@@ -552,3 +552,100 @@ pre {
   .html-code-editor { min-height: 55vh; }
   .html-editor-toolbar button { flex: 1 1 auto; }
 }
+
+.home-gallery-preview {
+  width: min(640px, 100%);
+  container-type: inline-size;
+  aspect-ratio: 16 / 9;
+  background: #24334a;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.home-gallery-preview .image-preview {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  object-fit: cover;
+}
+
+.gallery-text-preview {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5em;
+  padding: 5%;
+  color: white;
+  text-align: center;
+  pointer-events: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: clamp(10px, 2.5cqw, 18px);
+  line-height: 1.25;
+}
+
+/* Based on skvonline.de: src/css/elements/hero.css.
+   Container units scale the website layout to the editor's media preview. */
+.gallery-text-preview {
+  gap: clamp(0.45rem, 2cqw, 1.5rem);
+  font-family: Arial, Helvetica, sans-serif;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 35%);
+  text-wrap: balance;
+}
+
+.gallery-text-topline {
+  max-width: 60ch;
+  font-size: clamp(0.5rem, 1.6cqw, 1rem);
+  line-height: 1.5;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.gallery-text-headline {
+  max-width: 22ch;
+  font-size: clamp(1rem, 4.8cqw, 4rem);
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.gallery-text-subline {
+  max-width: 60ch;
+  font-size: clamp(0.625rem, 2cqw, 1.35rem);
+  line-height: 1.6;
+  font-weight: 400;
+}
+
+.gallery-text-countdown {
+  display: flex;
+  justify-content: center;
+  gap: clamp(0.325rem, 3cqw, 2.5rem);
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+}
+
+.gallery-countdown-unit {
+  display: grid;
+  gap: clamp(0.225rem, 0.7cqw, 0.45rem);
+  min-width: 0;
+}
+
+.gallery-countdown-value {
+  font-size: clamp(0.9rem, 6.5cqw, 5rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.gallery-countdown-label {
+  font-size: clamp(0.45rem, 1.4cqw, 0.9rem);
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}

@@ -259,15 +259,35 @@ const specs = {
       ]
     }
   },
+  "home-gallery-texts": {
+    filename: "home-gallery-texts.json",
+    summaryKeys: ["id", "format", "headline"],
+    fields: [
+      { name: "id", type: "text", required: true },
+      { name: "format", type: "select", options: [
+        "headline-subline", "topline-headline", "topline-headline-subline",
+        "countdown-subline", "topline-countdown", "topline-countdown-subline"
+      ].map(value => ({ value, label: value })) },
+      { name: "topline", type: "textarea" },
+      { name: "headline", type: "textarea" },
+      { name: "subline", type: "textarea" },
+      { name: "countdown", type: "galleryDatetime", required: true },
+      { name: "text_id", type: "localTextReference", required: true }
+    ],
+    template: { id: "welcome", format: "headline-subline",
+      headline: "Herzlich willkommen beim Sandersdorfer Karnevalsverein e.V.",
+      subline: "Tradition, Gemeinschaft und Stimmung – seit 1979 mitten in Sandersdorf." }
+  },
   gallery: {
     filename: "gallerys/{xyz}.json",
-    summaryKeys: ["image", "alt"],
+    summaryKeys: ["image", "video", "alt"],
     fields: [
-      { name: "image", type: "image", required: true, filenameOnly: true, pathPrefix: "./src/img/home-gallery/" },
-      { name: "alt", type: "text" }
+      { name: "image", type: "image", required: true, filenameOnly: true, pathPrefix: "./src/img/gallerys/home-gallery/" },
+      { name: "alt", type: "text" },
+      { name: "textId", type: "textReference", required: true }
     ],
     template: {
-      image: { src: "./src/img/home-gallery/01.JPG", ki: false, teilweiseKi: false },
+      image: { src: "./src/img/gallerys/home-gallery/01.JPG", ki: false, teilweiseKi: false },
       alt: "Titelbild"
     }
   },
@@ -335,7 +355,7 @@ const cancelGallerySourceBtn = document.querySelector("#cancelGallerySourceBtn")
 const galleryInternalPickerDialog = document.querySelector("#galleryInternalPickerDialog");
 const galleryInternalPickerForm = document.querySelector("#galleryInternalPickerForm");
 const galleryInternalImageSelect = document.querySelector("#galleryInternalImageSelect");
-const galleryInternalImagePreview = document.querySelector("#galleryInternalImagePreview");
+let galleryInternalImagePreview = document.querySelector("#galleryInternalImagePreview");
 const confirmGalleryInternalImageBtn = document.querySelector("#confirmGalleryInternalImageBtn");
 const cancelGalleryInternalImageBtn = document.querySelector("#cancelGalleryInternalImageBtn");
 const scrollTopBtn = document.querySelector("#scrollTopBtn");
@@ -701,6 +721,8 @@ function setGalleryHint(text, { warning = false } = {}) {
 }
 
 function updateGalleryConfirmationState() {
+  document.querySelector("#homeGalleryTextHint")?.classList.toggle("hidden",
+    typeSelect.value !== "gallery" || getActiveGalleryName() !== "home-gallery");
   const isDynamicFileType = DYNAMIC_FILE_TYPES.has(typeSelect.value);
   const currentName = normalizeGalleryName(galleryNameInput?.value);
   const needsConfirmation = isDynamicFileType && (!galleryNameConfirmed || currentName !== confirmedGalleryName);
@@ -947,7 +969,7 @@ function prunePendingGalleryDeletes(activeEntries = null) {
   const activePaths = activeEntries
     ? new Set(
       activeEntries
-        .map((entry) => (entry?.image?.src && typeof entry.image.src === "string" ? entry.image.src : ""))
+        .flatMap((entry) => [entry?.image?.src, entry?.video?.src, entry?.video?.poster].filter((src) => typeof src === "string"))
         .filter(Boolean)
         .map((src) => src.replace(/^\.\//, ""))
     )
@@ -1054,10 +1076,33 @@ function getGalleryImageFilenameFromValue(value) {
   return isExternalImagePath(value) ? "" : getFilenameOnly(value);
 }
 
+function handleMediaPreviewError(preview) {
+  const fallbackSrc = preview.dataset.fallbackSrc;
+  if (fallbackSrc) {
+    delete preview.dataset.fallbackSrc;
+    preview.src = fallbackSrc;
+    return;
+  }
+  preview.classList.add("hidden");
+  preview.removeAttribute("src");
+}
+
 function updateImagePreviewForInput(input) {
   if (!input) return;
-  const previewEl = input.closest(".form-field")?.querySelector(".image-preview");
+  let previewEl = input.closest(".form-field")?.querySelector(".image-preview");
+  if (previewEl && input.dataset.mediaType) {
+    const tag = input.dataset.mediaType === "video" ? "VIDEO" : "IMG";
+    if (previewEl.tagName !== tag) {
+      const replacement = document.createElement(tag.toLowerCase());
+      replacement.className = previewEl.className;
+      replacement.addEventListener("error", () => handleMediaPreviewError(replacement));
+      if (tag === "VIDEO") { replacement.controls = true; replacement.preload = "metadata"; }
+      previewEl.replaceWith(replacement);
+      previewEl = replacement;
+    }
+  }
   if (!previewEl) return;
+
 
   if (typeSelect.value === "gallery" && input.dataset.field === "image" && input.dataset.gallerySource === "external") {
     const externalUrl = input.value.trim();
@@ -1601,6 +1646,15 @@ function createInput(field, value) {
     input = document.createElement("input");
     input.type = "date";
     input.value = toInputValue(normalizedValue, field.type);
+  } else if (field.type === "galleryDatetime") {
+    input = document.createElement("input");
+    input.type = "datetime-local";
+    input.step = "60";
+    input.value = toGalleryDateTimeInputValue(normalizedValue);
+  } else if (field.type === "localTextReference") {
+    input = document.createElement("select");
+    input.dataset.selectedTextId = String(value ?? "");
+    input.addEventListener("change", () => { input.dataset.selectedTextId = input.value; });
   } else if (field.type === "datetime") {
     input = document.createElement("input");
     input.type = "datetime-local";
@@ -1609,6 +1663,10 @@ function createInput(field, value) {
     input = document.createElement("input");
     input.type = "time";
     input.value = toInputValue(normalizedValue, field.type);
+  } else if (field.type === "textReference") {
+    input = document.createElement("select");
+    input.required = true;
+    populateGalleryTextSelect(input, value);
   } else if (field.type === "select") {
     input = document.createElement("select");
     const options = Array.isArray(field.options) ? field.options : [];
@@ -1668,17 +1726,7 @@ function createInput(field, value) {
     preview.loading = "lazy";
     preview.decoding = "async";
     preview.alt = "Bildvorschau";
-    preview.addEventListener("error", () => {
-      const fallbackSrc = preview.dataset.fallbackSrc;
-      if (fallbackSrc && preview.src !== fallbackSrc) {
-        preview.src = fallbackSrc;
-        delete preview.dataset.fallbackSrc;
-        return;
-      }
-      preview.classList.add("hidden");
-      preview.removeAttribute("src");
-      delete preview.dataset.fallbackSrc;
-    });
+    preview.addEventListener("error", () => handleMediaPreviewError(preview));
     previewWrap.append(preview);
     wrapper.append(previewWrap);
     updateImagePreviewForInput(input);
@@ -1739,7 +1787,10 @@ function updateImageLabelPreview(input) {
   const ki = Boolean(wrapper.querySelector('[data-image-meta="ki"]')?.checked);
   const teilweiseKi = Boolean(wrapper.querySelector('[data-image-meta="teilweiseKi"]')?.checked);
   const theme = wrapper.querySelector('[data-image-meta="theme"]')?.value;
-  if ((!ki && !teilweiseKi) || !theme) return;
+  const protectedMedia = ki !== teilweiseKi && ["black", "white"].includes(theme);
+  previewWrap.oncontextmenu = protectedMedia ? event => event.preventDefault() : null;
+  previewWrap.ondragstart = protectedMedia ? event => event.preventDefault() : null;
+  if (!protectedMedia) return;
   const label = document.createElement("img");
   label.className = "image-ai-label";
   label.alt = ki ? `KI-Label (${theme})` : `Teilweise-KI-Label (${theme})`;
@@ -1887,7 +1938,7 @@ function openGalleryReplacePolicyDialog() {
 function openGallerySourceDialog({ allowNone = false } = {}) {
   if (!gallerySourceDialog || !gallerySourceForm || typeof gallerySourceDialog.showModal !== "function") {
     const selected = window.prompt(
-      allowNone ? "Neue Bildquelle wählen: neu / intern / extern / kein" : "Neue Bildquelle wählen: neu / intern / extern",
+      allowNone ? "Neue Medienquelle wählen: neu / intern / extern / kein" : "Neue Medienquelle wählen: neu / intern / extern",
       "neu"
     );
     const normalized = (selected || "").trim().toLowerCase();
@@ -1929,11 +1980,11 @@ function openGallerySourceDialog({ allowNone = false } = {}) {
   });
 }
 
-function pickSingleLocalImage() {
+function pickSingleLocalImage(accept = "image/*") {
   return new Promise((resolve) => {
     const picker = document.createElement("input");
     picker.type = "file";
-    picker.accept = "image/*";
+    picker.accept = accept;
     picker.addEventListener("change", () => {
       const [file] = [...(picker.files || [])];
       resolve(file || null);
@@ -1942,7 +1993,8 @@ function pickSingleLocalImage() {
   });
 }
 
-async function fetchInternalGalleryImages() {
+async function fetchInternalGalleryImages(mediaType = "image") {
+  const extension = mediaType === "video" ? /\.(mp4|webm|ogv|ogg|mov|m4v)$/i : /\.(png|jpe?g|gif|webp|svg|avif)$/i;
   const owner = CONFIG.GITHUB_OWNER;
   const repo = CONFIG.GITHUB_REPO;
   const branch = getTargetBranch();
@@ -1977,7 +2029,7 @@ async function fetchInternalGalleryImages() {
         payload
           .filter((item) => item?.type === "file" && typeof item?.name === "string")
           .map((item) => item.name)
-          .filter((name) => /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(name))
+          .filter((name) => extension.test(name))
           .forEach((name) => imageNameSet.add(name));
       }
       break;
@@ -1987,7 +2039,7 @@ async function fetchInternalGalleryImages() {
   }
 
   knownFilenames.forEach((name) => imageNameSet.add(name));
-  const images = [...imageNameSet].sort((a, b) => a.localeCompare(b, "de"));
+  const images = [...imageNameSet].filter((name) => extension.test(name)).sort((a, b) => a.localeCompare(b, "de"));
   if (images.length > 0) return images;
   throw lastError || new Error("Keine internen Bilder gefunden.");
 }
@@ -2055,10 +2107,21 @@ function openInternalGalleryImageDialog(filenames, options = {}) {
   const previewLabel = options.previewLabel || "Vorschau";
 
   if (!galleryInternalPickerDialog || !galleryInternalPickerForm || !galleryInternalImageSelect || typeof galleryInternalPickerDialog.showModal !== "function") {
-    const chosen = window.prompt(`Internes Bild wählen:\n${filenames.join("\n")}`, filenames[0]);
+    const chosen = window.prompt(`Interne Datei wählen:\n${filenames.join("\n")}`, filenames[0]);
     return Promise.resolve(chosen && filenames.includes(chosen) ? chosen : null);
   }
 
+  if (galleryInternalImagePreview) {
+    const tag = options.mediaType === "video" ? "VIDEO" : "IMG";
+    if (galleryInternalImagePreview.tagName !== tag) {
+      const preview = document.createElement(tag.toLowerCase());
+      preview.id = "galleryInternalImagePreview";
+      preview.className = "image-preview hidden";
+      if (tag === "VIDEO") { preview.controls = true; preview.preload = "metadata"; }
+      galleryInternalImagePreview.replaceWith(preview);
+      galleryInternalImagePreview = preview;
+    }
+  }
   galleryInternalImageSelect.innerHTML = "";
   filenames.forEach((filename) => {
     const option = document.createElement("option");
@@ -2119,6 +2182,7 @@ function openInternalGalleryImageDialog(filenames, options = {}) {
       cancelGalleryInternalImageBtn?.removeEventListener("click", handleCancel);
       galleryInternalImageSelect?.removeEventListener("change", handleChange);
       galleryInternalPickerDialog.removeEventListener("cancel", handleCancel);
+      if (galleryInternalImagePreview?.tagName === "VIDEO") galleryInternalImagePreview.pause();
       if (galleryInternalPickerDialog.open) galleryInternalPickerDialog.close();
       resolve(result);
     };
@@ -2161,7 +2225,7 @@ async function startGalleryImageReplacement(entryEl) {
   };
 
   if (source === "new") {
-    const file = await pickSingleLocalImage();
+    const file = await pickSingleLocalImage(srcInput.dataset.mediaType === "video" ? "video/*" : "image/*");
     if (!file) return;
     applyOldFilePolicy();
     rememberGalleryFiles([file]);
@@ -2173,12 +2237,12 @@ async function startGalleryImageReplacement(entryEl) {
 
   if (source === "internal") {
     try {
-      const internalImages = await fetchInternalGalleryImages();
+      const internalImages = await fetchInternalGalleryImages(srcInput.dataset.mediaType);
       if (internalImages.length === 0) {
-        window.alert("Im gewählten Galerieordner wurden keine Bilder gefunden.");
+        window.alert("Im gewählten Galerieordner wurden keine Medien gefunden.");
         return;
       }
-      const selectedFile = await openInternalGalleryImageDialog(internalImages);
+      const selectedFile = await openInternalGalleryImageDialog(internalImages, { mediaType: srcInput.dataset.mediaType });
       if (!selectedFile) return;
       applyOldFilePolicy();
       const repoPath = `src/img/gallerys/${getActiveGalleryName()}/${getFilenameOnly(selectedFile)}`;
@@ -2186,13 +2250,13 @@ async function startGalleryImageReplacement(entryEl) {
       detachedGalleryUploads.delete(repoPath);
       setGallerySrcInputMode(srcInput, "repo", selectedFile);
     } catch (error) {
-      window.alert(`Interne Bilder konnten nicht geladen werden: ${error.message}`);
+      window.alert(`Interne Medien konnten nicht geladen werden: ${error.message}`);
       return;
     }
   }
 
   if (source === "external") {
-    const link = window.prompt("Bitte externen Bildlink eingeben (https://...):", srcInput.value.trim());
+    const link = window.prompt("Bitte externen Medienlink eingeben (https://...):", srcInput.value.trim());
     if (!link) return;
     if (!isExternalImagePath(link)) {
       window.alert("Bitte eine vollständige http(s)-URL angeben.");
@@ -2280,7 +2344,7 @@ function readEntry(entryEl) {
   const data = {};
 
   entryEl.querySelectorAll("input[data-field], textarea[data-field], select[data-field]").forEach((input) => {
-    if (input.dataset.subField) return;
+    if (input.dataset.subField || input.dataset.formatInactive === "true") return;
 
     const name = input.dataset.field;
     const type = input.dataset.fieldType;
@@ -2295,7 +2359,15 @@ function readEntry(entryEl) {
       const ki = Boolean(wrapper?.querySelector('[data-image-meta="ki"]')?.checked);
       const teilweiseKi = Boolean(wrapper?.querySelector('[data-image-meta="teilweiseKi"]')?.checked);
       const theme = wrapper?.querySelector('[data-image-meta="theme"]')?.value || "";
-      data[name] = { src, ki, teilweiseKi, ...(theme ? { theme } : {}) };
+      const mediaName = input.dataset.mediaType || name;
+      data[mediaName] = { src, ki, teilweiseKi, ...(theme ? { theme } : {}) };
+      const poster = input.dataset.videoPoster?.trim();
+      if (mediaName === "video" && poster) data.video.poster = poster;
+      return;
+    }
+
+    if (type === "textReference") {
+      if (input.value.trim()) data[name] = input.value.trim();
       return;
     }
 
@@ -2316,6 +2388,11 @@ function readEntry(entryEl) {
 
     if (type === "date") {
       data[name] = fromDateInputValue(value);
+      return;
+    }
+
+    if (type === "galleryDatetime") {
+      data[name] = normalizeGalleryCountdown(fromDateTimeInputValue(value));
       return;
     }
 
@@ -2566,10 +2643,12 @@ function validate(entries, typeKey) {
       }
 
       if (!field.required) return;
+      if (typeKey === "gallery" && field.name === "textId" && getActiveGalleryName() !== "home-gallery") return;
+      if (typeKey === "gallery" && field.name === "image") return;
       if (field.type === "autoDeleteAt") return;
 
       const input = entryEl.querySelector(`[data-field="${field.name}"]`);
-      if (!input) return;
+      if (!input || input.dataset.formatInactive === "true") return;
       const hasValue = field.type === "checkbox" ? input.checked : !!input.value.trim();
       if (!hasValue) {
         errors.push({ text: `Eintrag ${idx + 1}: Pflichtfeld '${field.name}' ist leer.`, element: input });
@@ -2598,22 +2677,58 @@ function validate(entries, typeKey) {
       }
     }
 
-    if (entry.image && typeof entry.image === "object") {
+    for (const mediaName of ["image", "video"]) {
+      const media = entry[mediaName];
+      if (!media || typeof media !== "object") continue;
       const imageInput = entryEl.querySelector('[data-field="image"]');
-      if (typeof entry.image.src !== "string" || !entry.image.src.trim()) {
-        errors.push({ text: `Eintrag ${idx + 1}: image.src ist erforderlich.`, element: imageInput });
+      if (typeKey !== "royals" && (typeof media.src !== "string" || !media.src.trim())) {
+        errors.push({ text: `Eintrag ${idx + 1}: ${mediaName}.src ist erforderlich.`, element: imageInput });
       }
-      if (typeof entry.image.ki !== "boolean" || typeof entry.image.teilweiseKi !== "boolean") {
-        errors.push({ text: `Eintrag ${idx + 1}: image.ki und image.teilweiseKi müssen Boolean-Werte sein.`, element: imageInput });
+      if (typeof media.ki !== "boolean" || typeof media.teilweiseKi !== "boolean") {
+        errors.push({ text: `Eintrag ${idx + 1}: ${mediaName}.ki und ${mediaName}.teilweiseKi müssen Boolean-Werte sein.`, element: imageInput });
       }
-      if (entry.image.ki && entry.image.teilweiseKi) {
+      if (media.ki && media.teilweiseKi) {
         errors.push({ text: `Eintrag ${idx + 1}: ki und teilweiseKi dürfen nicht gleichzeitig true sein.`, element: imageInput });
       }
-      if ((entry.image.ki || entry.image.teilweiseKi) && !["black", "white"].includes(entry.image.theme)) {
-        errors.push({ text: `Eintrag ${idx + 1}: Gekennzeichnete Bilder benötigen theme "black" oder "white".`, element: imageInput });
+      if ((media.ki || media.teilweiseKi) && !["black", "white"].includes(media.theme)) {
+        errors.push({ text: `Eintrag ${idx + 1}: Gekennzeichnete Medien benötigen theme "black" oder "white".`, element: imageInput });
       }
-      if (entry.image.theme && !["black", "white"].includes(entry.image.theme)) {
-        errors.push({ text: `Eintrag ${idx + 1}: image.theme darf nur "black" oder "white" sein.`, element: imageInput });
+      if (media.theme && !["black", "white"].includes(media.theme)) {
+        errors.push({ text: `Eintrag ${idx + 1}: ${mediaName}.theme darf nur "black" oder "white" sein.`, element: imageInput });
+      }
+    }
+
+    if (typeKey === "home-gallery-texts") {
+      const report = (field, message) => errors.push({ text: `Eintrag ${idx + 1}: ${message}`,
+        element: entryEl.querySelector(`[data-field="${field}"]`) });
+      if (entries.some((other, otherIndex) => otherIndex !== idx && other.id === entry.id)) {
+        report("id", "Text-IDs müssen eindeutig sein.");
+      }
+      if ((entry.format || "").includes("countdown")) {
+        const match = /^(\d{4})-(\d{2})-(\d{2})-(\d{2}):(\d{2})$/.exec(entry.countdown || "");
+        const date = match ? new Date(+match[1], +match[2] - 1, +match[3], +match[4], +match[5]) : null;
+        if (!match || date.getFullYear() !== +match[1] || date.getMonth() !== +match[2] - 1 ||
+            date.getDate() !== +match[3] || date.getHours() !== +match[4] || date.getMinutes() !== +match[5]) {
+          report("countdown", "Countdown benötigt einen gültigen Zeitpunkt im Format JJJJ-MM-TT-HH:mm.");
+        }
+        if (!entry.text_id || !entries.some(other => other.id === entry.text_id)) {
+          report("text_id", "Bitte eine vorhandene Text-ID als Folgetext angeben.");
+        }
+      }
+    }
+
+    if (typeKey === "gallery") {
+      const element = entryEl.querySelector('[data-field="image"]');
+      if (getActiveGalleryName() === "home-gallery" &&
+          (!entry.textId || galleryTextsBranch !== getSourceBranch() || !galleryTexts.some(text => text.id === entry.textId))) {
+        errors.push({ text: `Eintrag ${idx + 1}: Bitte eine verfügbare Text-ID auswählen.`,
+          element: entryEl.querySelector('[data-field="textId"]') });
+      }
+      if (entry.video && getActiveGalleryName() !== "home-gallery") {
+        errors.push({ text: `Eintrag ${idx + 1}: Videos sind nur in der Headergalerie home-gallery erlaubt.`, element });
+      }
+      if (Boolean(getImageSrc(entry.image).trim()) === Boolean(getImageSrc(entry.video).trim())) {
+        errors.push({ text: `Eintrag ${idx + 1}: Genau ein Bild oder Video ist erforderlich.`, element });
       }
     }
 
@@ -2673,7 +2788,7 @@ function expandEntry(entryEl) {
 
 function getEntrySummary(data, typeKey, index) {
   const summaryKeys = specs[typeKey].summaryKeys || [];
-  const parts = summaryKeys.map((key) => key === "image" ? getImageSrc(data[key]) : data[key]).filter(Boolean);
+  const parts = summaryKeys.map((key) => ["image", "video"].includes(key) ? getImageSrc(data[key]) : data[key]).filter(Boolean);
   if (parts.length === 0) return `Eintrag ${index + 1}`;
   return `Eintrag ${index + 1}: ${parts.join(" | ")}`;
 }
@@ -2685,6 +2800,7 @@ function refreshEntrySummary(entryEl, index) {
 }
 
 function renumberAndRefreshSummaries() {
+  refreshHomeGalleryTextForms();
   [...entriesEl.querySelectorAll(".entry")].forEach((entry, index) => {
     refreshEntrySummary(entry, index);
   });
@@ -2706,6 +2822,15 @@ function moveEntry(entryEl, direction) {
 function addEntry(defaults = {}, { expand = true, insert = "auto", scrollToEntry = true } = {}) {
   const typeKey = typeSelect.value;
   const spec = specs[typeKey];
+  if (typeKey === "home-gallery-texts") {
+    defaults = { ...defaults,
+      format: specs[typeKey].fields[1].options.some(option => option.value === defaults.format)
+        ? defaults.format : "headline-subline",
+      topline: defaults.topline ?? defaults.eyebrow,
+      headline: defaults.headline ?? defaults.title,
+      subline: defaults.subline ?? defaults.text,
+      countdown: normalizeGalleryCountdown(defaults.countdown) };
+  }
   const shouldPrepend = insert === "start" || (insert === "auto" && (typeKey === "news" || typeKey === "royals"));
 
   const entry = document.createElement("article");
@@ -2801,6 +2926,7 @@ function addEntry(defaults = {}, { expand = true, insert = "auto", scrollToEntry
   body.className = "entry-body";
 
   spec.fields.forEach((field) => {
+    if (field.name === "textId" && getActiveGalleryName() !== "home-gallery") return;
     const effectiveField = typeKey === "gallery" && field.name === "image"
       ? { ...field, pathPrefix: getGalleryImagePrefix() }
       : field;
@@ -2809,11 +2935,33 @@ function addEntry(defaults = {}, { expand = true, insert = "auto", scrollToEntry
     if (field.type === "list" || field.type === "pairList") {
       body.append(createListBlock(effectiveField, defaults[field.name]));
     } else {
-      const defaultValue = typeKey === "gallery" && field.name === "image" && defaults.image == null
-        ? defaults.src
+      const defaultValue = typeKey === "gallery" && field.name === "image"
+        ? (defaults.video?.src ? defaults.video : (defaults.image || defaults.src))
         : defaults[field.name];
       const { wrapper, input } = createInput(effectiveField, defaultValue);
       if (typeKey === "gallery" && field.name === "image") {
+        input.dataset.mediaType = defaults.video?.src ? "video" : "image";
+        const mediaLabel = document.createElement("label");
+        mediaLabel.textContent = "Medium *";
+        const mediaSelect = document.createElement("select");
+        mediaSelect.innerHTML = '<option value="image">Bild</option><option value="video">Video</option>';
+        if (getActiveGalleryName() !== "home-gallery" && !defaults.video?.src) {
+          mediaSelect.querySelector('option[value="video"]').remove();
+        }
+        mediaSelect.value = input.dataset.mediaType;
+        if (typeof defaults.video?.poster === "string") input.dataset.videoPoster = defaults.video.poster;
+        mediaLabel.append(mediaSelect);
+        wrapper.prepend(mediaLabel);
+        wrapper.querySelectorAll("label")[1].textContent = "Datei *";
+        mediaSelect.addEventListener("change", () => {
+          const oldPath = getGalleryEntrySrcPath(entry);
+          if (oldPath && selectedGalleryFiles.has(oldPath)) detachedGalleryUploads.add(oldPath);
+          input.dataset.mediaType = mediaSelect.value;
+          delete input.dataset.videoPoster;
+          setGallerySrcInputMode(input, "repo", "");
+          resetValidationUi();
+          renumberAndRefreshSummaries();
+        });
         const srcValue = getImageSrc(defaultValue);
         const sourceMode = isExternalImagePath(srcValue) ? "external" : "repo";
         input.readOnly = true;
@@ -2823,8 +2971,8 @@ function addEntry(defaults = {}, { expand = true, insert = "auto", scrollToEntry
         changeBtn.type = "button";
         changeBtn.textContent = "🔁";
         changeBtn.className = "input-suffix-action";
-        changeBtn.title = "Bildquelle wechseln";
-        changeBtn.setAttribute("aria-label", "Bildquelle wechseln");
+        changeBtn.title = "Medienquelle wechseln";
+        changeBtn.setAttribute("aria-label", "Medienquelle wechseln");
         changeBtn.addEventListener("click", () => startGalleryImageReplacement(entry));
         const prefixWrap = input.closest(".input-with-prefix");
         if (prefixWrap) {
@@ -2885,6 +3033,7 @@ function addEntry(defaults = {}, { expand = true, insert = "auto", scrollToEntry
 
   renumberAndRefreshSummaries();
   refreshEntryImageActionButton(entry);
+  updateGalleryTextPreview(entry);
   syncEntryExpiredState(entry);
   updateHeaderNoticesDeleteAt(entry);
 
@@ -2909,7 +3058,7 @@ function validateAndGenerate() {
   });
   const activeGalleryPaths = new Set(
     entries
-      .map((entry) => (entry?.image?.src && typeof entry.image.src === "string" ? entry.image.src.replace(/^\.\//, "") : ""))
+      .flatMap((entry) => [entry?.image?.src, entry?.video?.src, entry?.video?.poster].filter((src) => typeof src === "string").map((src) => src.replace(/^\.\//, "")))
       .filter(Boolean)
   );
   [...detachedGalleryUploads].forEach((filePath) => {
@@ -2951,6 +3100,191 @@ function renderEntries(typeKey, dataList = null, { useTemplate = false } = {}) {
   if (defaults.length > 1) collapseAllEntries();
   renumberAndRefreshSummaries();
 }
+
+let galleryTexts = [];
+let galleryTextsBranch = "";
+
+async function loadGalleryTexts() {
+  const branch = getSourceBranch();
+  const response = await fetch(`https://raw.githubusercontent.com/${CONFIG.GITHUB_OWNER}/${CONFIG.GITHUB_REPO}/${encodeURIComponent(branch)}/src/data/home-gallery-texts.json`, { cache: "no-store" });
+  if (!response.ok) throw new Error(`Headertexte konnten nicht geladen werden: HTTP ${response.status}`);
+  const texts = await response.json();
+  if (!Array.isArray(texts) || texts.some(text => !text || typeof text.id !== "string" || !text.id.trim()) ||
+      new Set(texts.map(text => text.id)).size !== texts.length) {
+    throw new Error("Headertexte benötigen eindeutige, nicht leere IDs.");
+  }
+  if (branch !== getSourceBranch()) throw new Error("Quell-Branch wurde geändert. Bitte erneut laden.");
+  galleryTexts = texts;
+  galleryTextsBranch = branch;
+}
+
+function populateGalleryTextSelect(select, value) {
+  select.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "Bitte Text-ID auswählen";
+  placeholder.disabled = true;
+  select.append(placeholder);
+  for (const text of galleryTexts) {
+    const option = document.createElement("option");
+    option.value = text.id;
+    option.textContent = text.id;
+    select.append(option);
+  }
+  select.value = galleryTexts.some(text => text.id === value) ? value : "";
+}
+
+function getHomeGalleryTextFields(format) {
+  const fields = {
+    "headline-subline": ["headline", "subline"],
+    "topline-headline": ["topline", "headline"],
+    "topline-headline-subline": ["topline", "headline", "subline"],
+    "countdown-subline": ["countdown", "subline", "text_id"],
+    "topline-countdown": ["topline", "countdown", "text_id"],
+    "topline-countdown-subline": ["topline", "countdown", "subline", "text_id"]
+  };
+  return ["id", "format", ...(fields[format] || fields["headline-subline"])];
+}
+
+function toGalleryDateTimeInputValue(value) {
+  const normalized = normalizeGalleryCountdown(value);
+  if (typeof normalized !== "string") return "";
+  const match = /^(\d{4})-(\d{2})-(\d{2})-(\d{2}:\d{2})$/.exec(normalized);
+  return match ? `${match[1]}-${match[2]}-${match[3]}T${match[4]}` : "";
+}
+
+function refreshHomeGalleryTextForms() {
+  if (typeSelect.value !== "home-gallery-texts") return;
+  const entries = [...entriesEl.querySelectorAll(".entry")];
+  const ids = [...new Set(entries.map(entry => entry.querySelector('[data-field="id"]').value.trim()).filter(Boolean))];
+  for (const entry of entries) {
+    const activeFields = getHomeGalleryTextFields(entry.querySelector('[data-field="format"]').value);
+    entry.querySelectorAll('[data-field]').forEach(input => {
+      const active = activeFields.includes(input.dataset.field);
+      input.dataset.formatInactive = String(!active);
+      input.disabled = !active;
+      input.closest(".form-field").classList.toggle("hidden", !active);
+    });
+    const select = entry.querySelector('[data-field="text_id"]');
+    // Retain forward references while entries are being loaded one at a time.
+    const selectedId = select.value || select.dataset.selectedTextId || "";
+    select.dataset.selectedTextId = selectedId;
+    select.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Bitte Folgetext auswählen";
+    placeholder.disabled = true;
+    select.append(placeholder);
+    ids.forEach(id => {
+      const option = document.createElement("option");
+      option.value = id;
+      option.textContent = id;
+      select.append(option);
+    });
+    select.value = ids.includes(selectedId) ? selectedId : "";
+  }
+}
+
+function normalizeGalleryCountdown(value) {
+  if (typeof value !== "string") return value;
+  // Accept previously exported underscore dates on import; always save hyphens.
+  return value.replace(/^(\d{4})-(\d{2})_(\d{2})_(\d{2}):(\d{2})$/, "$1-$2-$3-$4:$5");
+}
+
+function getGalleryTextPreview(id, texts, now = Date.now()) {
+  const original = texts.find(text => text.id === id);
+  if (!original) return [];
+  let text = original;
+  const visited = new Set();
+  const formats = {
+    "headline-subline": ["headline", "subline"],
+    "topline-headline": ["topline", "headline"],
+    "topline-headline-subline": ["topline", "headline", "subline"],
+    "countdown-subline": ["countdown", "subline"],
+    "topline-countdown": ["topline", "countdown"],
+    "topline-countdown-subline": ["topline", "countdown", "subline"]
+  };
+  const fieldsFor = item => formats[item.format] || formats["headline-subline"];
+  const deadline = item => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})-(\d{2}):(\d{2})$/.exec(normalizeGalleryCountdown(item.countdown) || "");
+    if (!match) return NaN;
+    const date = new Date(+match[1], +match[2] - 1, +match[3], +match[4], +match[5]);
+    return date.getFullYear() === +match[1] && date.getMonth() === +match[2] - 1 &&
+      date.getDate() === +match[3] && date.getHours() === +match[4] && date.getMinutes() === +match[5] ? date.getTime() : NaN;
+  };
+  while (fieldsFor(text).includes("countdown") && deadline(text) <= now) {
+    visited.add(text.id);
+    const next = texts.find(item => item.id === text.text_id);
+    if (!next) break;
+    if (visited.has(next.id)) { text = original; break; }
+    text = next;
+  }
+  return fieldsFor(text).map(field => {
+    if (field !== "countdown") {
+      const aliases = { topline: "eyebrow", headline: "title", subline: "text" };
+      return { field, value: String(text[field] ?? text[aliases[field]] ?? "") };
+    }
+    const target = deadline(text);
+    if (!Number.isFinite(target)) return { field, value: "Countdown nicht verfügbar" };
+    const seconds = Math.max(0, Math.ceil((target - now) / 1000));
+    const values = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24,
+      Math.floor(seconds / 60) % 60, seconds % 60];
+    const labels = ["Tage", "Stunden", "Minuten", "Sekunden"];
+    const units = values.map((value, index) => ({ value: String(value).padStart(2, "0"), label: labels[index] }));
+    return { field, value: values.map((value, index) => `${value} ${labels[index]}`).join("  "), units };
+  }).filter(part => part.value);
+}
+
+function updateGalleryTextPreview(entry) {
+  const select = entry.querySelector('[data-field="textId"]');
+  const wrap = entry.querySelector('.image-preview-wrap');
+  if (!select || !wrap) return;
+  wrap.classList.add("home-gallery-preview");
+  let overlay = wrap.querySelector('.gallery-text-preview');
+  if (!overlay) {
+    overlay = document.createElement("div");
+    overlay.className = "gallery-text-preview";
+    wrap.append(overlay);
+  }
+  const parts = getGalleryTextPreview(select.value, galleryTexts);
+  const signature = JSON.stringify(parts);
+  if (overlay.dataset.signature === signature) return;
+  overlay.dataset.signature = signature;
+  overlay.replaceChildren();
+  for (const part of parts) {
+    const line = document.createElement("div");
+    line.className = `gallery-text-${part.field}`;
+    if (part.field === "countdown") {
+      line.setAttribute("role", "timer");
+      line.setAttribute("aria-live", "off");
+      line.setAttribute("aria-label", part.value);
+    }
+    if (part.units) {
+      for (const unit of part.units) {
+        const column = document.createElement("span");
+        column.className = "gallery-countdown-unit";
+        column.setAttribute("aria-hidden", "true");
+        const value = document.createElement("span");
+        value.className = "gallery-countdown-value";
+        value.textContent = unit.value;
+        const label = document.createElement("span");
+        label.className = "gallery-countdown-label";
+        label.textContent = unit.label;
+        column.append(value, label);
+        line.append(column);
+      }
+    } else {
+      line.textContent = part.value;
+    }
+    overlay.append(line);
+  }
+}
+
+setInterval(() => {
+  if (typeSelect.value === "gallery" && getActiveGalleryName() === "home-gallery") {
+    entriesEl.querySelectorAll('.entry').forEach(updateGalleryTextPreview);
+  }
+}, 1000);
 
 function getFetchUrl() {
   const branch = encodeURIComponent(getSourceBranch());
@@ -3061,7 +3395,7 @@ async function createSpecialFaq(faqName) {
   const repo = CONFIG.GITHUB_REPO;
   try {
     const sourceBranch = encodeURIComponent(getSourceBranch());
-    const templateUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${sourceBranch}/src/data/faqs/vorlage_faq.html`;
+    const templateUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${sourceBranch}/src/data/faqs/dummy.html`;
     const templateResponse = await fetch(templateUrl, { cache: "no-store" });
     if (!templateResponse.ok) throw new Error(`FAQ-Vorlage konnte nicht geladen werden (HTTP ${templateResponse.status}).`);
     const html = buildSpecialFaqHtml(await templateResponse.text(), values);
@@ -3677,7 +4011,7 @@ async function commitGeneratedJson() {
     if (typeSelect.value === "gallery") {
       const galleryFilePaths = new Set(
         parsedJson
-          .map((entry) => (entry?.image?.src && typeof entry.image.src === "string" ? entry.image.src : ""))
+          .flatMap((entry) => [entry?.image?.src, entry?.video?.src, entry?.video?.poster].filter((src) => typeof src === "string"))
           .filter(Boolean)
           .map((src) => src.replace(/^\.\//, ""))
       );
@@ -3731,7 +4065,7 @@ async function commitGeneratedJson() {
     if (isEntryImageType()) {
       const entryImagePaths = new Set(
         parsedJson
-          .map((entry) => (entry?.image?.src && typeof entry.image.src === "string" ? entry.image.src : ""))
+          .flatMap((entry) => [entry?.image?.src, entry?.video?.src, entry?.video?.poster].filter((src) => typeof src === "string"))
           .filter(Boolean)
           .filter((value) => !isExternalImagePath(value))
           .map((src) => src.replace(/^\.\//, ""))
@@ -3784,6 +4118,7 @@ async function commitGeneratedJson() {
 }
 
 async function loadOnlineJson() {
+  const requestedType = typeSelect.value;
   const url = getFetchUrl();
   if (!url) return;
 
@@ -3801,6 +4136,7 @@ async function loadOnlineJson() {
     const json = await response.json();
     if (!Array.isArray(json)) throw new Error("Top-Level ist kein Array");
 
+    if (requestedType !== typeSelect.value || url !== getFetchUrl()) return;
     const normalizedJson = json.map((entry) => {
       if (typeSelect.value !== "news") return entry;
 
@@ -3811,6 +4147,10 @@ async function loadOnlineJson() {
       return entry;
     });
 
+    if (typeSelect.value === "gallery" && getActiveGalleryName() === "home-gallery") {
+      await loadGalleryTexts();
+    }
+    if (requestedType !== typeSelect.value || url !== getFetchUrl()) return;
     renderEntries(typeSelect.value, normalizedJson);
     setOnlineJsonLoaded(true);
     loadOnlineBtn.textContent = "Online JSON geladen";
@@ -3848,6 +4188,11 @@ typeSelect.addEventListener("change", () => {
 });
 
 addEntryBtn.addEventListener("click", async () => {
+  if (typeSelect.value === "gallery") {
+    addEntry();
+    resetValidationUi();
+    return;
+  }
   if (typeSelect.value === "royals") {
     const source = await openGallerySourceDialog({ allowNone: true });
     if (!source) return;
@@ -4021,6 +4366,11 @@ syncBranchesBtn?.addEventListener("click", syncBranches);
 confirmGalleryBtn.addEventListener("click", confirmGalleryName);
 
 sourceBranchSelect?.addEventListener("change", () => {
+  galleryTexts = [];
+  galleryTextsBranch = "";
+  entriesEl.querySelectorAll('[data-field="textId"]').forEach(select => populateGalleryTextSelect(select, select.value));
+  entriesEl.querySelectorAll('.entry').forEach(updateGalleryTextPreview);
+  resetValidationUi();
   setOnlineJsonLoaded(false);
   updateCalendarLink();
   refreshGalleryDirectorySuggestions();
@@ -4092,10 +4442,20 @@ window.addEventListener("scroll", () => {
   scrollTopBtn?.classList.toggle("hidden", !shouldShow);
 });
 
+entriesEl.addEventListener("change", (event) => {
+  if (typeSelect.value === "home-gallery-texts") {
+    refreshHomeGalleryTextForms();
+    renumberAndRefreshSummaries();
+    resetValidationUi();
+  }
+});
+
 entriesEl.addEventListener("input", (event) => {
+  if (typeSelect.value === "home-gallery-texts") refreshHomeGalleryTextForms();
   const entryEl = event.target.closest(".entry");
   if (entryEl) {
     updateImagePreviewForInput(event.target);
+    updateGalleryTextPreview(entryEl);
     if (event.target.dataset.field === "deleteAt") {
       event.target.dataset.autoManaged = "false";
     }

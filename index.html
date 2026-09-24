@@ -75,6 +75,11 @@
           <button id="loadOnlineBtn" type="button">Online JSON laden</button>
         </div>
 
+        <p id="homeGalleryTextHint" class="hidden">
+          Für jedes Medium der Homegalerie ist eine Text-ID erforderlich. Die verfügbaren Texte werden aus
+          <code>home-gallery-texts.json</code> im Quell-Branch geladen und direkt in der Medienvorschau angezeigt.
+        </p>
+
         <div class="actions">
           <button id="addEntryBtn" type="button">Eintrag hinzufügen</button>
           <button id="generateBtn" type="button">Validieren</button>
@@ -147,11 +152,11 @@
       <form id="galleryDeleteForm" method="dialog" class="confirm-dialog-form">
         <h2>Eintrag löschen</h2>
         <p>
-          Soll das Bild zusätzlich im Git-Repository gelöscht werden?
+          Soll die Datei zusätzlich im Git-Repository gelöscht werden?
         </p>
 
         <div class="actions">
-          <button id="confirmDeleteWithRepoBtn" type="button">Bild + Eintrag löschen</button>
+          <button id="confirmDeleteWithRepoBtn" type="button">Datei + Eintrag löschen</button>
           <button id="confirmDeleteEntryOnlyBtn" type="button" class="secondary-button">Nur Eintrag löschen</button>
           <button id="cancelGalleryDeleteBtn" type="button" class="secondary-button">Abbrechen</button>
         </div>
@@ -160,8 +165,8 @@
 
     <dialog id="galleryReplacePolicyDialog" class="confirm-dialog">
       <form id="galleryReplacePolicyForm" method="dialog" class="confirm-dialog-form">
-        <h2>Altes Bild behandeln</h2>
-        <p>Soll das bisherige Bild im Git-Repository behalten oder gelöscht werden?</p>
+        <h2>Bisherige Datei behandeln</h2>
+        <p>Soll die bisherige Datei im Git-Repository behalten oder gelöscht werden?</p>
         <div class="actions">
           <button id="keepOldGalleryImageBtn" type="button" class="secondary-button">Im Git behalten</button>
           <button id="deleteOldGalleryImageBtn" type="button">Im Git löschen (empfohlen)</button>
@@ -172,8 +177,8 @@
 
     <dialog id="gallerySourceDialog" class="confirm-dialog">
       <form id="gallerySourceForm" method="dialog" class="confirm-dialog-form">
-        <h2>Neue Bildquelle wählen</h2>
-        <p>Bitte auswählen, woher das neue Bild kommen soll.</p>
+        <h2>Neue Medienquelle wählen</h2>
+        <p>Bitte auswählen, woher die neue Datei kommen soll.</p>
         <div class="actions">
           <button id="selectGallerySourceNewBtn" type="button">1. Neu</button>
           <button id="selectGallerySourceInternalBtn" type="button" class="secondary-button">2. Intern</button>
@@ -208,12 +213,12 @@
 
     <dialog id="galleryInternalPickerDialog" class="confirm-dialog">
       <form id="galleryInternalPickerForm" method="dialog" class="confirm-dialog-form">
-        <h2>Internes Bild auswählen</h2>
-        <label for="galleryInternalImageSelect">Bilder aus dem Galerieordner</label>
+        <h2>Interne Datei auswählen</h2>
+        <label for="galleryInternalImageSelect">Dateien aus dem Galerieordner</label>
         <select id="galleryInternalImageSelect"></select>
         <img id="galleryInternalImagePreview" class="image-preview hidden" alt="Vorschau internes Galerie-Bild" />
         <div class="actions">
-          <button id="confirmGalleryInternalImageBtn" type="button">Bild übernehmen</button>
+          <button id="confirmGalleryInternalImageBtn" type="button">Datei übernehmen</button>
           <button id="cancelGalleryInternalImageBtn" type="button" class="secondary-button">Abbrechen</button>
         </div>
       </form>
