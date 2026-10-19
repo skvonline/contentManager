@@ -82,6 +82,7 @@ const specs = {
     summaryKeys: ["title", "date", "location"],
     fields: [
       { name: "title", type: "text", required: true },
+      { name: "ausverkauft", type: "checkbox" },
       { name: "date", type: "date", required: true },
       { name: "time", type: "time" },
       { name: "einlass", type: "time" },
