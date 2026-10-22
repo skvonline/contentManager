@@ -649,3 +649,45 @@ pre {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+
+.narrengipfel-group, .narrengipfel-list {
+  display: grid;
+  gap: 1rem;
+}
+.narrengipfel-group > .narrengipfel-field:has(> .narrengipfel-group),
+.narrengipfel-list > .narrengipfel-field {
+  padding: 1rem;
+  border: 1px solid #bfd5f6;
+  border-radius: 10px;
+  background: #f8fbff;
+}
+.narrengipfel-field-heading {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  margin-bottom: .4rem;
+}
+.field-info { position: relative; }
+.field-info summary {
+  cursor: pointer;
+  color: #1558a6;
+  list-style: none;
+  border-radius: 50%;
+}
+.field-info summary::-webkit-details-marker { display: none; }
+.field-info summary:focus-visible { outline: 2px solid #1558a6; outline-offset: 3px; }
+.field-info p {
+  position: absolute;
+  z-index: 5;
+  width: min(270px, 60vw);
+  margin: .3rem 0;
+  padding: .8rem;
+  border: 1px solid #bfd5f6;
+  border-radius: 8px;
+  background: white;
+  color: #172b4d;
+  font-weight: normal;
+  box-shadow: 0 4px 16px #0002;
+}
+.narrengipfel-field input[type="checkbox"] { width: auto; }
+.narrengipfel-field [hidden] { display: none; }

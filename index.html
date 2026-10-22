@@ -51,7 +51,7 @@
     <main class="container">
       <h1>SKV JSON Generator</h1>
       <p class="lead">
-        Erstelle valide JSON-Arrays für <code>src/data</code> gemäß der Spezifikation.
+        Pflege JSON-Inhalte und die Verkaufstermine der Kartenverkauf-FAQ.
       </p>
 
       <section class="panel controls">
@@ -75,6 +75,12 @@
         <div class="align-end">
           <button id="loadOnlineBtn" type="button">Online JSON laden</button>
         </div>
+
+        <p id="ticketDatesHint" class="hidden">
+          Lade zuerst die FAQ-Seite. Bearbeite danach den Anzeigezeitraum, die Verkaufstermine und den Ort.
+          „Validieren“ erzeugt die HTML-Ausgabe. Beim GitHub-Commit wird ausschließlich der Terminblock in
+          <code>faq/kartenverkauf/index.html</code> ersetzt; die Fragen und Antworten bleiben erhalten.
+        </p>
 
         <p id="homeGalleryTextHint" class="hidden">
           Für jedes Medium der Homegalerie ist eine Text-ID erforderlich. Die verfügbaren Texte werden aus
@@ -100,7 +106,7 @@
       </section>
 
       <section class="panel">
-        <h2>Ergebnis JSON</h2>
+        <h2 id="outputTitle">Ergebnis JSON</h2>
         <pre id="output" aria-live="polite"></pre>
         <div id="resultActions" class="actions hidden">
           <button id="copyBtn" type="button">JSON kopieren</button>
@@ -114,7 +120,7 @@
 
     <dialog id="commitDialog" class="commit-dialog">
       <form id="commitForm" method="dialog" class="commit-dialog-form" autocomplete="on">
-        <h2>JSON zu GitHub committen</h2>
+        <h2 id="commitTitle">JSON zu GitHub committen</h2>
         <p>
           Ziel: <code>richti03/skvstatic</code> · Branch: <code id="commitBranchLabel">skvJsonGenerator</code>
         </p>
@@ -297,6 +303,7 @@
     </dialog>
 
     <script src="auth.js"></script>
+    <script src="ticket-dates.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

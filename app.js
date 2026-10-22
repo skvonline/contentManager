@@ -49,6 +49,195 @@ const linktreeIconOptions = [
 ];
 
 const specs = {
+  "ticket-dates": {
+    filename: "kartenverkauf.html", path: "faq/kartenverkauf/index.html", htmlDocument: true,
+    documentObject: true, summaryKeys: ["preOrder", "location"],
+    fields: [
+      { name: "visibleFrom", label: "Terminblock anzeigen ab", type: "localDatetime", seconds: true, required: true,
+        help: "Beginn des Anzeigezeitraums für den gesamten Terminblock, in Berliner Zeit. Die Webseite prüft die Sichtbarkeit beim Laden." },
+      { name: "visibleUntil", label: "Terminblock ausblenden ab", type: "localDatetime", seconds: true, required: true,
+        help: "Ende des Anzeigezeitraums in Berliner Zeit. Inhalte bleiben gespeichert. Muss nach dem Anzeigebeginn liegen." },
+      { name: "preOrder", label: "Beginn der Kartenvorbestellung", type: "localDatetime", required: true },
+      { name: "pickups", label: "Abholtermine", type: "list", required: true, itemFields: [
+        { name: "start", label: "Datum und Beginn", type: "localDatetime", required: true },
+        { name: "end", label: "Ende am selben Tag", type: "clock", required: true }
+      ] },
+      { name: "sale", label: "Beginn des freien Verkaufs", type: "localDatetime", required: true },
+      { name: "location", label: "Ort (vollständiger Hinweistext)", type: "text", required: true,
+        help: "Beispiel: Alle Termine finden im Sportis Sandersdorf statt." }
+    ], template: {}
+  },
+
+  narrengipfel: {
+  "filename": "narrengipfel.json",
+  "documentObject": true,
+  "summaryKeys": [
+    "title"
+  ],
+  "fields": [
+    {
+      "name": "title",
+      "type": "text",
+      "required": true
+    },
+    {
+      "name": "motto",
+      "type": "text",
+      "required": false
+    },
+    {
+      "name": "intro",
+      "type": "textarea",
+      "required": false
+    },
+    {
+      "name": "email",
+      "type": "text",
+      "required": true
+    },
+    {
+      "name": "idea",
+      "type": "json",
+      "required": false
+    },
+    {
+      "name": "stage",
+      "type": "json",
+      "required": false
+    },
+    {
+      "name": "review",
+      "type": "json",
+      "required": false
+    },
+    {
+      "name": "join",
+      "type": "json",
+      "required": false
+    },
+    {
+      "name": "logo",
+      "type": "json",
+      "required": false
+    },
+    {
+      "name": "media",
+      "type": "json",
+      "required": false
+    },
+    {
+      "name": "next",
+      "type": "json",
+      "required": false
+    }
+  ],
+  "template": {
+    "title": "Sandersdorfer Narrengipfel",
+    "motto": "Von Vereinen, für Vereine.",
+    "intro": "Ein Abend, der Karnevalsvereine zusammenbringt: neue Gesichter kennenlernen, gemeinsam auf der Bühne stehen und die Freude am Karneval teilen.",
+    "email": "info@skvonline.de",
+    "idea": {
+      "title": "Viele Vereine. Ein gemeinsames Gefühl.",
+      "paragraphs": [
+        "Beim Sandersdorfer Narrengipfel treffen Menschen aufeinander, die dieselbe Leidenschaft leben – und sich vielleicht noch nie begegnet sind. Aus unterschiedlichen Traditionen wird ein gemeinsamer Abend voller Bühnenmomente, guter Gespräche und neuer Freundschaften.",
+        "Die Idee ist einfach: Vereine gestalten den Abend für Vereine. Ihr erlebt, was andere begeistert, bringt eure eigene Begeisterung mit und feiert miteinander. Der Sandersdorfer Karnevalsverein e. V. bringt euch dafür als Gastgeber zusammen. Die Veranstaltung ist nicht gewinnorientiert."
+      ],
+      "values": [
+        {
+          "title": "Gemeinschaft statt Konkurrenz",
+          "text": "Den eigenen Verein im Rücken, neue Freunde am Tisch: Hier ist Platz für Begegnungen, die über einen Abend hinausgehen."
+        },
+        {
+          "title": "Vielfalt erleben",
+          "text": "Jeder Verein hat seine Geschichten, Traditionen und Ideen. Genau diese Vielfalt macht den gemeinsamen Abend aus."
+        },
+        {
+          "title": "Aus Spaß an der Freude",
+          "text": "Wir schätzen, was die anderen mitbringen, und freuen uns miteinander. Gemeinschaft steht im Mittelpunkt."
+        }
+      ]
+    },
+    "stage": {
+      "title": "Eure Leidenschaft gehört dazu",
+      "text": "Gardetanz, Showtanz, Männerballett oder Büttenrede: Auf der Bühne wird sichtbar, wie vielfältig Karneval sein kann. Jeder Beitrag bringt ein Stück Vereinsleben mit – und alle feiern mit.",
+      "notice": "Ihr müsst nicht auf der Bühne stehen, um Teil davon zu sein. Kommt mit euren Vereinsfreunden, entdeckt andere Programme und genießt einen Abend, an dem der Karneval uns alle verbindet.",
+      "spirit": "Der Applaus gehört uns allen. Beim Sandersdorfer Narrengipfel zählt das gemeinsame Erlebnis, unabhängig davon, aus welchem Verein ihr kommt."
+    },
+    "review": {
+      "title": "2026 war erst der Anfang",
+      "stats": [
+        {
+          "value": "16",
+          "label": "teilnehmende Vereine"
+        },
+        {
+          "value": "Rund 300",
+          "label": "Karnevalisten"
+        },
+        {
+          "value": "1",
+          "label": "gemeinsame Leidenschaft"
+        }
+      ],
+      "paragraphs": [
+        "16 Vereine und rund 300 Karnevalisten haben 2026 gezeigt, wie viel Freude ein Abend über Vereinsgrenzen hinweg machen kann. Die Premiere erhielt durchweg positives Feedback – und machte Lust auf ein Wiedersehen.",
+        "Als überregionaler Nachfolger des ABI-Sessionsfinales öffnet der Sandersdorfer Narrengipfel den Blick über die Region hinaus. Daraus soll ein jährlicher Treffpunkt werden, zu dem Vereine immer wieder gerne zurückkommen."
+      ],
+      "video": {
+        "src": "/src/img/gallerys/narrengipfel/Recap-1-SNG.mp4",
+        "title": "Video-Rückblick auf die Premiere 2026",
+        "caption": ""
+      }
+    },
+    "join": {
+      "title": "Euer Verein gehört dazu",
+      "text": "Ihr möchtet mit eurem Verein dabei sein oder uns erst einmal kennenlernen? Schreibt uns – wir freuen uns auf euch."
+    },
+    "logo": {
+      "src": "/src/img/gallerys/narrengipfel/narrengipfel-logo.png",
+      "alt": "Logo des Sandersdorfer Narrengipfels"
+    },
+    "media": {
+      "hero": {
+        "src": "/src/img/gallerys/home-gallery/01.JPG",
+        "alt": "Karnevalisten auf der Bühne bei einer SKV-Veranstaltung",
+        "caption": "Karneval beim SKV"
+      },
+      "stage": {
+        "src": "/src/img/gallerys/home-gallery/04.JPG",
+        "alt": "SKV-Karnevalist mit Mikrofon auf der Bühne",
+        "caption": "Vereinsleben auf der Bühne"
+      },
+      "gallery": [
+        {
+          "src": "/src/img/gallerys/home-gallery/01.JPG",
+          "alt": "Karnevalisten in unterschiedlichen Kostümen auf der Bühne",
+          "caption": "Gemeinsam auf der Bühne"
+        },
+        {
+          "src": "/src/img/gallerys/home-gallery/03.JPG",
+          "alt": "SKV-Karnevalist in Uniform neben einer Konfettikanone",
+          "caption": "Karneval mit Tradition"
+        },
+        {
+          "src": "/src/img/gallerys/home-gallery/04.JPG",
+          "alt": "SKV-Karnevalist mit Mikrofon im Bühnenlicht",
+          "caption": "Menschen, die Karneval leben"
+        }
+      ]
+    },
+    "next": {
+      "publishAt": "2026-10-21-00:00",
+      "deleteAt": "2027-04-04-00:00",
+      "eyebrow": "Das nächste Wiedersehen",
+      "text": "Ein neuer Abend voller Begegnungen, Bühnenmomente und gemeinsamer Freude. Seid mit eurem Verein dabei!",
+      "edition": "2. Sandersdorfer Narrengipfel",
+      "date": "2027-04-03",
+      "location": "Narrhalla zu Sandersdorf – Mehrzweckhalle Sandersdorf",
+      "detailsUrl": "/veranstaltungen/?2027-04-03-18.30"
+    }
+  }
+},
   news: {
     filename: "news.json",
     summaryKeys: ["title", "date"],
@@ -564,7 +753,7 @@ function getTargetBranch() {
 function appendOption(key) {
   const opt = document.createElement("option");
   opt.value = key;
-  opt.textContent = `${key} (${specs[key].filename})`;
+  opt.textContent = `${key === "ticket-dates" ? "Kartenverkauf – Verkaufstermine" : key} (${specs[key].filename})`;
   typeSelect.append(opt);
 }
 
@@ -681,6 +870,13 @@ function toCurrencyInputValue(value) {
 }
 
 function updateTypeDependentUi() {
+  const isHtml = !!specs[typeSelect.value].htmlDocument;
+  document.querySelector("#ticketDatesHint").classList.toggle("hidden", !isHtml);
+  loadOnlineBtn.textContent = isHtml ? "FAQ-Seite laden" : "Online JSON laden";
+  copyBtn.textContent = isHtml ? "HTML kopieren" : "JSON kopieren";
+  downloadBtn.textContent = isHtml ? "HTML herunterladen" : "JSON herunterladen";
+  document.querySelector("#outputTitle").textContent = isHtml ? "Ergebnis HTML" : "Ergebnis JSON";
+  document.querySelector("#commitTitle").textContent = isHtml ? "FAQ-Seite zu GitHub committen" : "JSON zu GitHub committen";
   const isDynamicFileType = DYNAMIC_FILE_TYPES.has(typeSelect.value);
   galleryNameWrap.classList.toggle("hidden", !isDynamicFileType);
   const nameLabel = galleryNameWrap?.querySelector('label[for="galleryNameInput"]');
@@ -1046,6 +1242,7 @@ function toInputValue(value, fieldType) {
   if (fieldType === "datetime") return toDateTimeInputValue(value);
   if (fieldType === "time") return toTimeInputValue(value);
   if (fieldType === "currency") return toCurrencyInputValue(value);
+  if (fieldType === "json") return value === undefined ? "" : JSON.stringify(value, null, 2);
   if (fieldType === "textarea") {
     if (Array.isArray(value)) return value.join("\n\n");
     if (value && typeof value === "object") return JSON.stringify(value, null, 2);
@@ -1628,21 +1825,40 @@ function createInput(field, value) {
   wrapper.className = "form-field";
 
   const label = document.createElement("label");
-  label.textContent = `${field.name}${field.required ? " *" : ""}`;
+  label.textContent = `${field.label || field.name}${field.required ? " *" : ""}`;
   wrapper.append(label);
 
+  if (field.help) {
+    const info = document.createElement("details");
+    info.className = "field-info";
+    const summary = document.createElement("summary");
+    summary.textContent = "ⓘ";
+    summary.setAttribute("aria-label", `Information zu ${field.label || field.name}`);
+    const explanation = document.createElement("p");
+    explanation.textContent = field.help;
+    info.append(summary, explanation);
+    const heading = document.createElement("div");
+    heading.className = "narrengipfel-field-heading";
+    heading.append(label, info);
+    wrapper.append(heading);
+  }
   let input;
   const imageValue = field.type === "image" && value && typeof value === "object" ? value : null;
   const rawValue = imageValue ? imageValue.src : value;
   const normalizedValue = field.filenameOnly ? getFilenameOnly(rawValue) : rawValue;
 
-  if (field.type === "textarea") {
+  if (field.type === "textarea" || field.type === "json") {
     input = document.createElement("textarea");
     input.value = toInputValue(normalizedValue, field.type);
   } else if (field.type === "checkbox") {
     input = document.createElement("input");
     input.type = "checkbox";
     input.checked = toInputValue(normalizedValue, field.type);
+  } else if (field.type === "localDatetime" || field.type === "clock") {
+    input = document.createElement("input");
+    input.type = field.type === "clock" ? "time" : "datetime-local";
+    input.step = field.seconds ? "1" : "60";
+    input.value = normalizedValue || "";
   } else if (field.type === "date") {
     input = document.createElement("input");
     input.type = "date";
@@ -2281,7 +2497,7 @@ function createListBlock(field, value = []) {
 
   const title = document.createElement("p");
   title.className = "list-block-title";
-  title.innerHTML = `<strong>${field.name}${field.required ? " *" : ""}</strong>`;
+  title.innerHTML = `<strong>${field.label || field.name}${field.required ? " *" : ""}</strong>`;
   header.append(title);
 
   const toggleBtn = document.createElement("button");
@@ -2312,7 +2528,7 @@ function createListBlock(field, value = []) {
 
   const addBtn = document.createElement("button");
   addBtn.type = "button";
-  addBtn.textContent = `${field.name}-Eintrag hinzufügen`;
+  addBtn.textContent = `${field.label || field.name}: Eintrag hinzufügen`;
   const maxItems = Number.isFinite(field.maxItems) ? Math.max(0, Number(field.maxItems)) : Infinity;
 
   const updateAddButtonState = () => {
@@ -2341,7 +2557,169 @@ function createListBlock(field, value = []) {
   return block;
 }
 
+const narrengipfelFieldInfo = {
+  title: ["Überschrift", "Überschrift des jeweiligen Abschnitts auf der Narrengipfel-Seite."],
+  motto: ["Motto", "Kurzer Leitsatz im Einstiegsbereich der Seite."],
+  intro: ["Einleitung", "Einleitender Text unter dem Titel und Motto."],
+  email: ["Kontaktadresse", "Zentrale E-Mail-Adresse für die Kontaktbuttons und den FAQ-Platzhalter {{email}}."],
+  idea: ["Die Idee", "Stellt das Konzept und die gemeinsamen Werte der Veranstaltung vor."],
+  paragraphs: ["Textabsätze", "Jeder Eintrag wird als eigener Absatz dargestellt. Die Reihenfolge bleibt erhalten."],
+  values: ["Gemeinsame Werte", "Karten mit Überschrift und Beschreibung der Werte."],
+  stage: ["Bühne", "Texte über die Auftritte und das gemeinsame Bühnenerlebnis."],
+  text: ["Beschreibung", "Sichtbarer Beschreibungstext dieses Bereichs."],
+  notice: ["Hinweis", "Ergänzender Hinweis: Eine Teilnahme ist auch ohne Bühnenauftritt möglich."],
+  spirit: ["Gemeinschaftsgedanke", "Abschließender Text zum gemeinsamen Erlebnis auf der Bühne."],
+  review: ["Rückblick", "Texte, Kennzahlen und Video über die vergangene Veranstaltung."],
+  stats: ["Kennzahlen", "Zahlen und ihre Beschriftungen im Rückblick, beispielsweise die Zahl der Vereine."],
+  value: ["Wert", "Angezeigte Zahl oder Kurzangabe, beispielsweise „16“ oder „Rund 300“."],
+  label: ["Beschriftung", "Erklärt, was die Kennzahl bezeichnet, beispielsweise „teilnehmende Vereine“."],
+  video: ["Rückblickvideo", "Instagram-Reel oder direkte Videodatei. Bei Instagram bestimmt Instagram die Wiedergabe und Bedienelemente; der eigene Player wird nur für direkte Videodateien verwendet."],
+  src: ["Dateipfad", "Pfad zur Bild- oder Videodatei auf der Webseite, beispielsweise /src/img/narrengipfel-logo.png."],
+  caption: ["Bildunterschrift", "Beschriftung unter dem Bild oder Video. Leer lassen, um keine Beschriftung anzuzeigen."],
+  alt: ["Alternativtext", "Beschreibt den Bildinhalt für Screenreader und bei nicht geladenen Bildern."],
+  join: ["Allgemeine Einladung", "Abschlussbereich, wenn die nächste Ausgabe nicht beworben wird. Kontakt- und Social-Links ergänzt die Webseite."],
+  logo: ["Logo", "Quadratisches Veranstaltungslogo; es wird ohne Beschnitt dargestellt."],
+  media: ["Bilder", "Bildpfade, Alternativtexte und Unterschriften der Hauptseite."],
+  hero: ["Einstiegsbild", "Großes Bild im Einstiegsbereich der Seite."],
+  gallery: ["Bildergalerie", "Bilder der Galerie in ihrer Anzeigereihenfolge. Einträge lassen sich ergänzen oder entfernen."],
+  next: ["Nächste Ausgabe", "Optionaler Veranstaltungsbereich nach dem Rückblick. Er ersetzt während seines Anzeigezeitraums die allgemeine Einladung."],
+  publishAt: ["Anzeigen ab", "Lokale Gerätezeit der Besucher. Ab diesem Zeitpunkt erscheint die nächste Ausgabe. Leer bedeutet keine Startgrenze; Prüfung beim Laden der Seite."],
+  deleteAt: ["Ausblenden ab", "Lokale Gerätezeit der Besucher. Ab diesem Zeitpunkt verschwindet die Bewerbung. Leer bedeutet keine Endgrenze. Inhalte werden nicht gelöscht."],
+  eyebrow: ["Kleine Überschrift", "Kurze Zeile über der nächsten Veranstaltung, beispielsweise „Das nächste Wiedersehen“."],
+  edition: ["Veranstaltungsname", "Name einschließlich Nummer der nächsten Ausgabe, beispielsweise „2. Sandersdorfer Narrengipfel“."],
+  date: ["Veranstaltungsdatum", "Datum der nächsten Ausgabe. Wird auch für die FAQ-Platzhalter {{date}} und {{year}} verwendet."],
+  location: ["Veranstaltungsort", "Ort der nächsten Ausgabe und Inhalt des FAQ-Platzhalters {{location}}."],
+  detailsUrl: ["Link zu Veranstaltungsdetails", "Optional, beispielsweise /veranstaltungen/?2027-04-03-18.30. Leer lassen, um den Detail-Link auszublenden."]
+};
+
+function createNarrengipfelEditor(value) {
+  const schema = specs.narrengipfel.template;
+  function editor(sample, current, path) {
+    if (path === "review.video") sample = { provider: "", ...sample };
+    const key = path.split('.').pop();
+    const specificInfo = {
+      "media.stage": ["Bühnenbild", "Bild im Abschnitt über die Bühnenauftritte; mit Alternativtext und optionaler Unterschrift."],
+      "review.video.provider": ["Videoquelle", "Instagram bindet das öffentliche Reel ein und stellt eine Verbindung zu Instagram her. Wird die Einbettung blockiert, bleibt ein Link zum Reel sichtbar. Direkte Videodateien verwenden den eigenen Player."],
+      "review.video.src": ["Video-URL oder Dateipfad", "Für Instagram die öffentliche Reel-URL eintragen, beispielsweise https://www.instagram.com/reel/REEL_ID/. Für direkte Videos eine MP4-URL oder einen Dateipfad verwenden. Leer lassen, um den Videobereich auszublenden."],
+      "review.video.title": ["Videotitel", "Beschreibender Titel des Rückblickvideos für die zugängliche Benennung des Players."],
+      "media.gallery.item": ["Galeriebild", "Bild in der Galerie mit Dateipfad, Alternativtext und optionaler Bildunterschrift."],
+      "idea.values.item": ["Wertekarte", "Ein gemeinsamer Wert mit Überschrift und Beschreibung."],
+      "review.stats.item": ["Kennzahl", "Eine Zahl oder Kurzangabe und ihre erklärende Beschriftung im Rückblick."]
+    };
+    const [title, help] = specificInfo[path] || narrengipfelFieldInfo[key] || ["Textabsatz", "Text dieses Absatzes; wird in der angegebenen Reihenfolge angezeigt."];
+    const wrapper = document.createElement("div");
+    wrapper.className = "narrengipfel-field form-field";
+    const heading = document.createElement("div");
+    heading.className = "narrengipfel-field-heading";
+    const label = document.createElement("label");
+    label.textContent = title;
+    const info = document.createElement("details");
+    info.className = "field-info";
+    const toggle = document.createElement("summary");
+    toggle.textContent = "ⓘ";
+    toggle.setAttribute("aria-label", `Information zu ${title}`);
+    const explanation = document.createElement("p");
+    explanation.textContent = help;
+    info.append(toggle, explanation);
+    heading.append(label, info);
+    wrapper.append(heading);
+    if (Array.isArray(sample)) {
+      const list = document.createElement("div");
+      list.className = "narrengipfel-list";
+      const rows = [];
+      const add = (item) => {
+        const child = editor(sample[0], item, `${path}.item`);
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "Eintrag entfernen";
+        remove.addEventListener("click", () => {
+          rows.splice(rows.indexOf(child), 1);
+          child.remove();
+          wrapper.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        child.append(remove);
+        rows.push(child);
+        list.append(child);
+      };
+      (Array.isArray(current) ? current : []).forEach(add);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Eintrag hinzufügen";
+      button.addEventListener("click", () => {
+        add(typeof sample[0] === "object" ? {} : "");
+        wrapper.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      wrapper.append(list, button);
+      wrapper.readValue = () => rows.map(row => row.readValue());
+    } else if (sample && typeof sample === "object") {
+      const content = document.createElement("div");
+      content.className = "narrengipfel-group";
+      const children = Object.entries(sample).map(([name, example]) => {
+        const child = editor(example, current?.[name], path ? `${path}.${name}` : name);
+        content.append(child);
+        return [name, child];
+      });
+      let enabled;
+      if (path === "next") {
+        const control = document.createElement("label");
+        enabled = document.createElement("input");
+        enabled.type = "checkbox";
+        enabled.checked = current != null;
+        control.append(enabled, " Nächste Ausgabe bewerben");
+        const sync = () => {
+          content.hidden = !enabled.checked;
+          content.querySelectorAll("input, textarea, button").forEach(input => { input.disabled = !enabled.checked; });
+        };
+        enabled.addEventListener("change", sync);
+        wrapper.append(control);
+        sync();
+      }
+      wrapper.append(content);
+      wrapper.readValue = () => {
+        if (enabled && !enabled.checked) return null;
+        const result = {
+          ...(current && typeof current === "object" ? current : {}),
+          ...Object.fromEntries(children.map(([name, child]) => [name, child.readValue()]))
+        };
+        if (path === "review.video" && !result.provider) delete result.provider;
+        return result;
+      };
+    } else {
+      const multiline = ["intro", "text", "notice", "spirit", "item"].includes(key);
+      const isProvider = path === "review.video.provider";
+      const input = document.createElement(isProvider ? "select" : multiline ? "textarea" : "input");
+      if (isProvider) {
+        for (const [value, text] of [["", "Direkte Videodatei (MP4)"], ["instagram", "Instagram-Reel"]]) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = text;
+          input.append(option);
+        }
+      }
+      input.id = `narrengipfel-${path.replaceAll('.', '-')}-${createNarrengipfelEditor.nextId++}`;
+      label.htmlFor = input.id;
+      input.dataset.narrengipfelPath = path;
+      if (key === "date") input.type = "date";
+      if (["publishAt", "deleteAt"].includes(key)) input.type = "datetime-local";
+      if (key === "email") input.type = "email";
+      input.value = ["publishAt", "deleteAt"].includes(key)
+        ? toGalleryDateTimeInputValue(current || "") : (current ?? "");
+      wrapper.append(input);
+      wrapper.readValue = () => ["publishAt", "deleteAt"].includes(key)
+        ? input.value.replace('T', '-') : input.value;
+    }
+    return wrapper;
+  }
+  const root = editor(schema, value, "");
+  root.firstChild.remove();
+  root.dataset.narrengipfelEditor = "true";
+  return root;
+}
+createNarrengipfelEditor.nextId = 0;
+
 function readEntry(entryEl) {
+  const editor = entryEl.querySelector?.("[data-narrengipfel-editor]");
+  if (editor?.readValue) return editor.readValue();
   const data = {};
 
   entryEl.querySelectorAll("input[data-field], textarea[data-field], select[data-field]").forEach((input) => {
@@ -2367,6 +2745,10 @@ function readEntry(entryEl) {
       return;
     }
 
+    if (type === "localDatetime" && input.value) {
+      data[name] = input.step === "1" && input.value.length === 16 ? `${input.value}:00` : input.value;
+      return;
+    }
     if (type === "textReference") {
       if (input.value.trim()) data[name] = input.value.trim();
       return;
@@ -2374,6 +2756,13 @@ function readEntry(entryEl) {
 
     if (type === "checkbox") {
       if (input.checked) data[name] = true;
+      return;
+    }
+
+    if (type === "json") {
+      if (!input.value.trim()) return;
+      try { data[name] = JSON.parse(input.value); }
+      catch { data[name] = input.value; }
       return;
     }
 
@@ -2589,10 +2978,26 @@ function validate(entries, typeKey) {
     return errors;
   }
 
+  if (spec.documentObject && entries.length !== 1) {
+    errors.push({ text: "Diese Datei benötigt genau einen Eintrag." });
+  }
   entries.forEach((entry, idx) => {
     const entryEl = entriesEl.querySelectorAll(".entry")[idx];
+    if (typeKey === "narrengipfel" && entryEl.querySelector("[data-narrengipfel-editor]")) {
+      for (const name of ["title", "email"]) {
+        if (!entry[name]?.trim()) errors.push({ text: `${name}: Bitte ausfüllen.`, element: entryEl.querySelector(`[data-narrengipfel-path="${name}"]`) });
+      }
+    }
 
     spec.fields.forEach((field) => {
+      if (field.type === "json" && entry[field.name] !== undefined) {
+        const value = entry[field.name];
+        if (!(field.name === "next" && value === null) &&
+            (!value || typeof value !== "object" || Array.isArray(value))) {
+          errors.push({ text: `${field.name}: Bitte ein gültiges JSON-Objekt eingeben.`,
+            element: entryEl.querySelector(`[data-field="${field.name}"]`) });
+        }
+      }
       if (field.type === "list" || field.type === "pairList") {
         const block = entryEl.querySelector(`.list-block[data-field="${field.name}"]`);
         const items = Array.isArray(entry[field.name]) ? entry[field.name] : [];
@@ -2926,7 +3331,8 @@ function addEntry(defaults = {}, { expand = true, insert = "auto", scrollToEntry
   const body = document.createElement("div");
   body.className = "entry-body";
 
-  spec.fields.forEach((field) => {
+  if (typeKey === "narrengipfel") body.append(createNarrengipfelEditor(defaults));
+  (typeKey === "narrengipfel" ? [] : spec.fields).forEach((field) => {
     if (field.name === "textId" && getActiveGalleryName() !== "home-gallery") return;
     const effectiveField = typeKey === "gallery" && field.name === "image"
       ? { ...field, pathPrefix: getGalleryImagePrefix() }
@@ -3044,6 +3450,7 @@ function addEntry(defaults = {}, { expand = true, insert = "auto", scrollToEntry
 }
 
 function validateAndGenerate() {
+  if (specs[typeSelect.value].htmlDocument) return generateTicketDates();
   resetValidationUi();
   pruneUnusedSelectedGalleryFiles();
   pruneUnusedSelectedManagedFiles();
@@ -3069,7 +3476,7 @@ function validateAndGenerate() {
   renderValidation(errors);
 
   if (errors.length === 0) {
-    outputEl.textContent = JSON.stringify(entries, null, 2);
+    outputEl.textContent = JSON.stringify(specs[typeSelect.value].documentObject ? entries[0] : entries, null, 2);
     resultActions.classList.remove("hidden");
   }
 
@@ -3085,6 +3492,7 @@ function renderEntries(typeKey, dataList = null, { useTemplate = false } = {}) {
   }
   clearManagedTrackingState();
 
+  if (specs[typeKey].documentObject && dataList && !Array.isArray(dataList)) dataList = [dataList];
   const defaults = Array.isArray(dataList) && dataList.length > 0
     ? dataList
     : useTemplate
@@ -3300,6 +3708,7 @@ function getFetchUrl() {
     return `${base}/src/data/faqs/${getActiveGalleryName()}.json`;
   }
 
+  if (specs[typeSelect.value].path) return `${base}/${specs[typeSelect.value].path}`;
   return `${base}/src/data/${specs[typeSelect.value].filename}`;
 }
 
@@ -3629,6 +4038,7 @@ async function syncBranches() {
 }
 
 function getDataPath() {
+  if (specs[typeSelect.value].path) return specs[typeSelect.value].path;
   if (typeSelect.value === "gallery") {
     const galleryName = getActiveGalleryName();
     return `src/data/gallerys/${galleryName}.json`;
@@ -3643,8 +4053,14 @@ function getOutputJson() {
   const jsonText = outputEl.textContent.trim();
   if (!jsonText) return null;
 
+  if (specs[typeSelect.value].htmlDocument) {
+    return ticketDatesSource?.url === getFetchUrl() && jsonText.includes('class="ticket-dates"') ? [] : null;
+  }
   try {
     const parsed = JSON.parse(jsonText);
+    if (specs[typeSelect.value].documentObject) {
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+    }
     if (!Array.isArray(parsed)) return null;
     return parsed;
   } catch {
@@ -3977,8 +4393,9 @@ async function commitGeneratedJson() {
   pruneUnusedSelectedManagedFiles();
   pruneUnusedSelectedEntryImageFiles();
   const parsedJson = getOutputJson();
+  const generatedHtml = specs[typeSelect.value].htmlDocument ? outputEl.textContent : null;
   if (!parsedJson) {
-    setCommitStatus("Bitte zuerst erfolgreich validieren, damit ein gültiges JSON vorhanden ist.", "error");
+    setCommitStatus("Bitte zuerst erfolgreich validieren, damit eine gültige Ausgabe vorhanden ist.", "error");
     return;
   }
 
@@ -3986,9 +4403,10 @@ async function commitGeneratedJson() {
   const repo = CONFIG.GITHUB_REPO;
   const branch = getTargetBranch();
   const path = getDataPath();
-  prunePendingGalleryDeletes(parsedJson);
-  prunePendingManagedDeletes(parsedJson);
-  prunePendingEntryImageDeletes(parsedJson);
+  const activeEntries = Array.isArray(parsedJson) ? parsedJson : [parsedJson];
+  prunePendingGalleryDeletes(activeEntries);
+  prunePendingManagedDeletes(activeEntries);
+  prunePendingEntryImageDeletes(activeEntries);
 
   const defaultMessage = `Update ${path} via SKV JSON Generator`;
   const commitInput = await openCommitDialog(defaultMessage);
@@ -4003,9 +4421,18 @@ async function commitGeneratedJson() {
   try {
     const headSha = await ensureBranchExists({ owner, repo, branch, token: commitInput.token, baseBranch: getSourceBranch() });
     setCommitStatus("Commit wird erstellt...");
-    const normalizedJson = JSON.stringify(parsedJson, null, 2);
+    let normalizedJson = JSON.stringify(parsedJson, null, 2);
+    if (generatedHtml !== null) {
+      const targetFile = await githubApiRequest(
+        `https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${encodeURIComponent(headSha)}`,
+        { token: commitInput.token }
+      );
+      if (targetFile.encoding !== "base64" || !targetFile.content) throw new Error("Die FAQ-Seite im Ziel-Branch konnte nicht gelesen werden.");
+      const targetHtml = new TextDecoder().decode(Uint8Array.from(atob(targetFile.content.replace(/\s/g, "")), char => char.charCodeAt(0)));
+      normalizedJson = mergeTicketDatesHtml(targetHtml, generatedHtml);
+    }
     const filesForCommit = [
-      { path, contentBase64: toBase64Utf8(`${normalizedJson}\n`) },
+      { path, contentBase64: toBase64Utf8(generatedHtml !== null ? normalizedJson : `${normalizedJson}\n`) },
       ...pendingGalleryScaffoldFiles
     ];
 
@@ -4134,11 +4561,23 @@ async function loadOnlineJson() {
       requestError.status = response.status;
       throw requestError;
     }
+    if (specs[requestedType].htmlDocument) {
+      const html = await response.text();
+      if (requestedType !== typeSelect.value || url !== getFetchUrl()) return;
+      const data = parseTicketDates(html);
+      ticketDatesSource = { html, url };
+      renderEntries(requestedType, [data]);
+      setOnlineJsonLoaded(true);
+      loadOnlineBtn.textContent = "FAQ-Seite geladen";
+      return;
+    }
     const json = await response.json();
-    if (!Array.isArray(json)) throw new Error("Top-Level ist kein Array");
+    if (specs[requestedType].documentObject) {
+      if (!json || typeof json !== "object" || Array.isArray(json)) throw new Error("Top-Level ist kein Objekt");
+    } else if (!Array.isArray(json)) throw new Error("Top-Level ist kein Array");
 
     if (requestedType !== typeSelect.value || url !== getFetchUrl()) return;
-    const normalizedJson = json.map((entry) => {
+    const normalizedJson = (specs[requestedType].documentObject ? [json] : json).map((entry) => {
       if (typeSelect.value !== "news") return entry;
 
       if (entry && !entry.text && typeof entry.description === "string") {
@@ -4189,6 +4628,10 @@ typeSelect.addEventListener("change", () => {
 });
 
 addEntryBtn.addEventListener("click", async () => {
+  if (specs[typeSelect.value].documentObject && entriesEl.querySelector(".entry")) {
+    window.alert("Diese Datei enthält genau einen Eintrag. Bitte den vorhandenen Eintrag bearbeiten.");
+    return;
+  }
   if (typeSelect.value === "gallery") {
     addEntry();
     resetValidationUi();
@@ -4411,14 +4854,14 @@ copyBtn.addEventListener("click", async () => {
   }
 
   setTimeout(() => {
-    copyBtn.textContent = "JSON kopieren";
+    copyBtn.textContent = specs[typeSelect.value].htmlDocument ? "HTML kopieren" : "JSON kopieren";
   }, 1500);
 });
 
 downloadBtn.addEventListener("click", () => {
   if (!outputEl.textContent.trim()) return;
 
-  const blob = new Blob([outputEl.textContent], { type: "application/json;charset=utf-8" });
+  const blob = new Blob([outputEl.textContent], { type: specs[typeSelect.value].htmlDocument ? "text/html;charset=utf-8" : "application/json;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
 
@@ -4444,6 +4887,7 @@ window.addEventListener("scroll", () => {
 });
 
 entriesEl.addEventListener("change", (event) => {
+  if (specs[typeSelect.value].htmlDocument) resetValidationUi();
   if (typeSelect.value === "home-gallery-texts") {
     refreshHomeGalleryTextForms();
     renumberAndRefreshSummaries();
