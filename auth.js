@@ -14,12 +14,14 @@
     overlay.hidden = true;
     document.title = defaultTitle;
     setDocumentState(true);
+    window.dispatchEvent(new CustomEvent("skv-auth-change", { detail: { authenticated: true } }));
   }
 
   function showOverlay(overlay) {
     overlay.hidden = false;
     document.title = LOCKED_TITLE;
     setDocumentState(false);
+    window.dispatchEvent(new CustomEvent("skv-auth-change", { detail: { authenticated: false } }));
   }
 
   async function sha256(value) {
@@ -34,6 +36,7 @@
 
   function logout() {
     sessionStorage.removeItem(SESSION_KEY);
+    try { localStorage.removeItem("skv-narrengipfel-preview-v1"); } catch { /* Logout also works when storage is blocked. */ }
     window.location.reload();
   }
 

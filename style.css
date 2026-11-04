@@ -691,3 +691,23 @@ pre {
 }
 .narrengipfel-field input[type="checkbox"] { width: auto; }
 .narrengipfel-field [hidden] { display: none; }
+
+.quote-profile-preview { display: inline-block; position: relative; margin: .75rem 0; }
+.quote-profile-preview .quote-preview-avatar { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; overflow: hidden; background: #e8f1ff; font-weight: bold; }
+.quote-profile-preview .quote-preview-avatar > img { width: 100%; height: 100%; object-fit: cover; }
+
+.narrengipfel-section { padding: 1rem; border: 1px solid #bfd5f6; border-radius: 10px; background: #f8fbff; }
+.narrengipfel-section > summary { cursor: pointer; font-size: 1.05rem; font-weight: 700; }
+.narrengipfel-section > summary::before { content: "▸"; }
+.narrengipfel-section[open] > summary::before { content: "▾"; }
+.narrengipfel-section > summary:focus-visible { outline: 2px solid #1558a6; outline-offset: 4px; }
+.narrengipfel-hint { color: #475569; font-size: .9rem; line-height: 1.5; overflow-wrap: anywhere; }
+.narrengipfel-list button:disabled { opacity: .45; cursor: default; }
+.website-preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+.website-preview-toolbar h2 { margin-right: auto; }
+.narrengipfel-field input[type="color"] { width: 64px; height: 44px; padding: 3px; cursor: pointer; }

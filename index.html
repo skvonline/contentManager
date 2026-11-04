@@ -105,6 +105,15 @@
         <ul id="validationList"></ul>
       </section>
 
+      <section id="narrengipfelPreviewPanel" class="panel website-preview hidden" aria-labelledby="websitePreviewTitle">
+        <div class="website-preview-toolbar">
+          <h2 id="websitePreviewTitle">Webseiten-Vorschau</h2>
+          <a id="websitePreviewOpen" class="header-link-button" href="vorschau/" target="_blank" rel="noopener">Vorschau in neuem Tab öffnen ↗</a>
+        </div>
+        <p>Die vollständige Seite unter /vorschau übernimmt deine aktuellen Eingaben automatisch und ist ebenfalls passwortgeschützt.</p>
+        <p id="websitePreviewStatus" role="status" aria-live="polite"></p>
+      </section>
+
       <section class="panel">
         <h2 id="outputTitle">Ergebnis JSON</h2>
         <pre id="output" aria-live="polite"></pre>
@@ -304,7 +313,9 @@
 
     <script src="auth.js"></script>
     <script src="ticket-dates.js"></script>
+    <script src="narrengipfel-images.js"></script>
     <script src="app.js"></script>
+    <script src="website-preview.js"></script>
   </body>
 </html>
 

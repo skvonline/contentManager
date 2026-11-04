@@ -78,27 +78,27 @@ test('video poster survives export, images do not inherit a poster', () => {
     assert.equal(context.readEntry(entry)[kind].poster, kind === 'video' ? './preview.jpg' : undefined);
   }
 });
-test('text references serialize only selected IDs and never null', () => {
+test('text references distinguish default, explicit null and selected IDs', () => {
   const { context } = setup();
-  for (const [value, expected] of [['', undefined], ['session', 'session']]) {
+  for (const [value, expected] of [['', undefined], ['__no_text__', null], ['session', 'session']]) {
     const input = { dataset: { field: 'textId', fieldType: 'textReference' }, value };
     const entry = { querySelectorAll: selector => selector.startsWith('input') ? [input] : [] };
     assert.equal(context.readEntry(entry).textId, expected);
   }
 });
-test('home gallery requires an available text ID from the selected branch', () => {
+test('home gallery accepts default, null and unknown text IDs', () => {
   const { context } = setup();
   for (const textId of [undefined, null, '', 'missing']) {
-    assert.ok(context.validate([{ image: media('a.jpg'), textId }], 'gallery').length > 0);
+    assert.equal(context.validate([{ image: media('a.jpg'), textId }], 'gallery').length, 0);
   }
   const valid = { image: media('a.jpg'), textId: 'welcome' };
   assert.equal(context.validate([valid], 'gallery').length, 0);
   context.galleryTextsBranch = 'another-branch';
-  assert.ok(context.validate([valid], 'gallery').length > 0);
+  assert.equal(context.validate([valid], 'gallery').length, 0);
   context.getActiveGalleryName = () => 'sponsors';
   assert.equal(context.validate([{ image: media('a.jpg') }], 'gallery').length, 0);
 });
-test('dropdown lists every available ID and does not select missing or null IDs', () => {
+test('dropdown preserves default, null, unknown and available references', () => {
   const { context } = setup();
   context.document = { createElement: () => ({}) };
   context.galleryTexts = [{ id: 'welcome' }, { id: 'session' }];
@@ -106,9 +106,9 @@ test('dropdown lists every available ID and does not select missing or null IDs'
   const select = { options: [], replaceChildren() { this.options = []; }, append(option) { this.options.push(option); } };
   for (const value of [undefined, null, 'missing', 'session']) {
     context.populateGalleryTextSelect(select, value);
-    assert.deepEqual(select.options.map(option => option.value), ['', 'welcome', 'session']);
-    assert.equal(select.value, value === 'session' ? 'session' : '');
-    assert.equal(select.options[0].disabled, true);
+    assert.deepEqual(select.options.map(option => option.value), ['', '__no_text__', 'welcome', 'session', ...(value === 'missing' ? ['missing'] : [])]);
+    assert.equal(select.value, value === null ? '__no_text__' : (value || ''));
+    assert.notEqual(select.options[0].disabled, true);
   }
 });
 test('preview respects all formats, legacy fields, line breaks and plain text', () => {
@@ -128,7 +128,7 @@ test('preview respects all formats, legacy fields, line breaks and plain text', 
   }
   const legacy = context.getGalleryTextPreview('a', [{ id: 'a', format: 'unknown', title: 'Alt', text: 'Text' }]);
   assert.deepEqual(Array.from(legacy, part => part.value), ['Alt', 'Text']);
-  assert.equal(context.getGalleryTextPreview('missing', []).length, 0);
+  assert.equal(context.getGalleryTextPreview('missing', []).length, 2);
 });
 test('countdown preview resolves follow-up texts and handles cycles and invalid dates', () => {
   const context = vm.createContext({});

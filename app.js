@@ -96,6 +96,11 @@ const specs = {
       "required": true
     },
     {
+      "name": "emailSubject",
+      "type": "text",
+      "required": false
+    },
+    {
       "name": "idea",
       "type": "json",
       "required": false
@@ -136,6 +141,7 @@ const specs = {
     "motto": "Von Vereinen, für Vereine.",
     "intro": "Ein Abend, der Karnevalsvereine zusammenbringt: neue Gesichter kennenlernen, gemeinsam auf der Bühne stehen und die Freude am Karneval teilen.",
     "email": "info@skvonline.de",
+    "emailSubject": "Teilnahme am Sandersdorfer Narrengipfel",
     "idea": {
       "title": "Viele Vereine. Ein gemeinsames Gefühl.",
       "paragraphs": [
@@ -183,6 +189,7 @@ const specs = {
         "16 Vereine und rund 300 Karnevalisten haben 2026 gezeigt, wie viel Freude ein Abend über Vereinsgrenzen hinweg machen kann. Die Premiere erhielt durchweg positives Feedback – und machte Lust auf ein Wiedersehen.",
         "Als überregionaler Nachfolger des ABI-Sessionsfinales öffnet der Sandersdorfer Narrengipfel den Blick über die Region hinaus. Daraus soll ein jährlicher Treffpunkt werden, zu dem Vereine immer wieder gerne zurückkommen."
       ],
+      "quotes": [],
       "video": {
         "src": "/src/img/gallerys/narrengipfel/Recap-1-SNG.mp4",
         "title": "Video-Rückblick auf die Premiere 2026",
@@ -200,8 +207,7 @@ const specs = {
     "media": {
       "hero": {
         "src": "/src/img/gallerys/home-gallery/01.JPG",
-        "alt": "Karnevalisten auf der Bühne bei einer SKV-Veranstaltung",
-        "caption": "Karneval beim SKV"
+        "alt": "Karnevalisten auf der Bühne bei einer SKV-Veranstaltung"
       },
       "stage": {
         "src": "/src/img/gallerys/home-gallery/04.JPG",
@@ -252,7 +258,7 @@ const specs = {
         name: "links",
         type: "list",
         itemFields: [
-          { name: "label", type: "select", required: true, options: linkLabelOptions },
+          { name: "label", type: "select", options: linkLabelOptions },
           { name: "url", type: "text", required: true }
         ]
       }
@@ -261,8 +267,7 @@ const specs = {
       title: "Beispielnews",
       date: "01.01.2027",
       text: "Text der News",
-      publishAt: "2026-12-01-00:00",
-      deleteAt: "2027-01-31-23:59",
+      deleteAt: "2028-01-01-23:59",
       links: [{ type: "more", label: "Mehr erfahren", url: "https://example.org" }]
     }
   },
@@ -285,7 +290,7 @@ const specs = {
         name: "links",
         type: "list",
         itemFields: [
-          { name: "label", type: "select", required: true, options: linkLabelOptions },
+          { name: "label", type: "select", options: linkLabelOptions },
           { name: "url", type: "text", required: true }
         ]
       }
@@ -364,7 +369,7 @@ const specs = {
     filename: "linktree.json",
     summaryKeys: ["text", "url"],
     fields: [
-      { name: "icon", type: "select", required: true, options: linktreeIconOptions },
+      { name: "icon", type: "select", options: linktreeIconOptions },
       { name: "text", type: "text", required: true },
       { name: "url", type: "text", required: true }
     ],
@@ -474,7 +479,7 @@ const specs = {
     fields: [
       { name: "image", type: "image", required: true, filenameOnly: true, pathPrefix: "./src/img/gallerys/home-gallery/" },
       { name: "alt", type: "text" },
-      { name: "textId", type: "textReference", required: true }
+      { name: "textId", type: "textReference" }
     ],
     template: {
       image: { src: "./src/img/gallerys/home-gallery/01.JPG", ki: false, teilweiseKi: false },
@@ -821,7 +826,8 @@ function formatDateWindow(value) {
 function parseDate(value) {
   if (!dateRegex.test(value)) return null;
   const [day, month, year] = value.split(".");
-  return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), 0, 0, 0, 0));
+  const result = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  return result.getUTCFullYear() === +year && result.getUTCMonth() === +month - 1 && result.getUTCDate() === +day ? result : null;
 }
 
 function toDateInputValue(value) {
@@ -1085,6 +1091,7 @@ function prunePendingManagedDeletes(activeEntries = null) {
 
 function getCurrentEntryImagePathsFromInputs() {
   if (!isEntryImageType()) return new Set();
+  if (typeSelect.value === "narrengipfel") return new Set([...entriesEl.querySelectorAll('.entry')].flatMap(entry => getNarrengipfelImagePaths(readEntry(entry))));
   const paths = new Set();
   entriesEl.querySelectorAll('.entry [data-field="image"]').forEach((input) => {
     const path = getEntryImageRepoPathFromInput(input);
@@ -1104,6 +1111,11 @@ function pruneUnusedSelectedEntryImageFiles() {
 }
 
 function prunePendingEntryImageDeletes(activeEntries = null) {
+  if (typeSelect.value === "narrengipfel") {
+    const active = activeEntries ? new Set(activeEntries.flatMap(getNarrengipfelImagePaths)) : getCurrentEntryImagePathsFromInputs();
+    active.forEach(path => pendingEntryImageRepoDeletes.delete(path));
+    return;
+  }
   const activePaths = activeEntries
     ? new Set(
       activeEntries
@@ -1267,7 +1279,7 @@ function getImageSrc(value) {
 }
 
 function isEntryImageType(typeKey = typeSelect.value) {
-  return typeKey === "news" || typeKey === "events" || typeKey === "royals";
+  return typeKey === "news" || typeKey === "events" || typeKey === "royals" || typeKey === "narrengipfel";
 }
 
 function getGalleryImageFilenameFromValue(value) {
@@ -1287,6 +1299,7 @@ function handleMediaPreviewError(preview) {
 
 function updateImagePreviewForInput(input) {
   if (!input) return;
+  if (input.dataset.narrengipfelImage) return;
   let previewEl = input.closest(".form-field")?.querySelector(".image-preview");
   if (previewEl && input.dataset.mediaType) {
     const tag = input.dataset.mediaType === "video" ? "VIDEO" : "IMG";
@@ -1492,12 +1505,14 @@ async function fetchInternalEntryImages(imageInput) {
   const fileNameSet = new Set();
   const knownFilenames = new Set();
 
-  entriesEl.querySelectorAll('.entry [data-field="image"]').forEach((input) => {
-    const filename = getFilenameOnly(input.value);
-    if (filename) knownFilenames.add(filename);
+  entriesEl.querySelectorAll('.entry [data-field="image"], .entry [data-narrengipfel-image]').forEach((input) => {
+    let value = input.value;
+    try { value = decodeURIComponent(value); } catch { return; }
+    const path = input.dataset.narrengipfelImage ? `${input.dataset.displayPrefix || ''}${value}`.replace(/^(?:\.\/|\/)/, '') : `${input.dataset.pathPrefix || ''}${getFilenameOnly(value)}`;
+    if (path.slice(0, path.lastIndexOf('/')) === prefix) knownFilenames.add(getFilenameOnly(path));
   });
   [...selectedEntryImageFiles.keys()]
-    .filter((filePath) => filePath.startsWith(`${prefix}/`))
+    .filter((filePath) => filePath.slice(0, filePath.lastIndexOf('/')) === prefix)
     .forEach((filePath) => knownFilenames.add(filePath.split("/").pop()));
 
   let lastError = null;
@@ -1882,7 +1897,6 @@ function createInput(field, value) {
     input.value = toInputValue(normalizedValue, field.type);
   } else if (field.type === "textReference") {
     input = document.createElement("select");
-    input.required = true;
     populateGalleryTextSelect(input, value);
   } else if (field.type === "select") {
     input = document.createElement("select");
@@ -2000,11 +2014,19 @@ function updateImageLabelPreview(input) {
   const wrapper = input?.closest(".form-field");
   const previewWrap = wrapper?.querySelector(".image-preview-wrap");
   if (!previewWrap) return;
+  renderImageLabelPreview(previewWrap, {
+    ki: Boolean(wrapper.querySelector('[data-image-meta="ki"]')?.checked),
+    teilweiseKi: Boolean(wrapper.querySelector('[data-image-meta="teilweiseKi"]')?.checked),
+    theme: wrapper.querySelector('[data-image-meta="theme"]')?.value
+  });
+}
+
+function renderImageLabelPreview(previewWrap, metadata, hasImage = true) {
   previewWrap.querySelector(".image-ai-label")?.remove();
-  const ki = Boolean(wrapper.querySelector('[data-image-meta="ki"]')?.checked);
-  const teilweiseKi = Boolean(wrapper.querySelector('[data-image-meta="teilweiseKi"]')?.checked);
-  const theme = wrapper.querySelector('[data-image-meta="theme"]')?.value;
-  const protectedMedia = ki !== teilweiseKi && ["black", "white"].includes(theme);
+  const ki = metadata.ki === true;
+  const teilweiseKi = metadata.teilweiseKi === true;
+  const theme = metadata.theme;
+  const protectedMedia = hasImage && ki !== teilweiseKi && ["black", "white"].includes(theme);
   previewWrap.oncontextmenu = protectedMedia ? event => event.preventDefault() : null;
   previewWrap.ondragstart = protectedMedia ? event => event.preventDefault() : null;
   if (!protectedMedia) return;
@@ -2018,6 +2040,7 @@ function updateImageLabelPreview(input) {
 function addListItem(field, container, value = {}, onChange = () => {}) {
   const item = document.createElement("div");
   item.className = "list-item";
+  item.originalData = { ...value };
 
   const removeBtn = document.createElement("button");
   removeBtn.type = "button";
@@ -2055,7 +2078,7 @@ function addListItem(field, container, value = {}, onChange = () => {}) {
     input.dataset.subField = subField.name;
     input.dataset.required = String(!!subField.required);
     if (field.name === "links" && subField.name === "label") {
-      wrapper.querySelector("label").textContent = "Typ *";
+      wrapper.querySelector("label").textContent = "Typ (optional)";
       linkTypeInput = input;
     }
     if (field.name === "links" && subField.name === "url") {
@@ -2080,8 +2103,8 @@ function addListItem(field, container, value = {}, onChange = () => {}) {
 
   if (field.name === "links" && linkTypeInput && linkUrlInput && linkUrlLabel) {
     const resolvedOption = findLinkOptionByType(normalizedValue.type) || findLinkOptionByType(normalizedValue.label);
-    const customMoreLabel = resolvedOption?.type === "more" && normalizedValue.label && normalizedValue.label !== resolvedOption.value
-      ? normalizedValue.label
+    const customMoreLabel = value.label && value.label !== resolvedOption?.value
+      ? value.label
       : "";
     const { email, subject } = parseMailtoLink(normalizedValue.url);
 
@@ -2089,7 +2112,7 @@ function addListItem(field, container, value = {}, onChange = () => {}) {
     emailField.input.dataset.linkEmail = "true";
     const subjectField = createAuxTextField("Betreff (optional)", subject, { placeholder: "Optionaler Betreff" });
     subjectField.input.dataset.linkSubject = "true";
-    const customLabelField = createAuxTextField("Alternativer Anzeigetext (optional)", customMoreLabel, { placeholder: "z. B. Jetzt anmelden" });
+    const customLabelField = createAuxTextField("Anzeigetext (optional)", customMoreLabel, { placeholder: "z. B. Jetzt anmelden" });
     customLabelField.input.dataset.linkCustomLabel = "true";
 
     item.append(emailField.wrapper, subjectField.wrapper, customLabelField.wrapper);
@@ -2102,7 +2125,7 @@ function addListItem(field, container, value = {}, onChange = () => {}) {
 
       emailField.wrapper.classList.toggle("hidden", !isMail);
       subjectField.wrapper.classList.toggle("hidden", !isMail);
-      customLabelField.wrapper.classList.toggle("hidden", !isMore);
+      customLabelField.wrapper.classList.remove("hidden");
       linkUrlInput.closest(".form-field")?.classList.toggle("hidden", isMail);
 
       linkUrlLabel.textContent = "URL *";
@@ -2557,11 +2580,38 @@ function createListBlock(field, value = []) {
   return block;
 }
 
+function getNarrengipfelImagePaths(data) {
+  return [data?.logo?.src, data?.media?.hero?.src, data?.media?.stage?.src,
+    ...(Array.isArray(data?.media?.gallery) ? data.media.gallery.map(image => image?.src) : []),
+    ...(Array.isArray(data?.review?.quotes) ? data.review.quotes.map(quote => quote?.logo) : [])]
+    .filter(value => typeof value === "string")
+    .map(value => { try { return decodeURIComponent(value).replace(/^(?:\.\.\/|\.\/|\/)/, ""); } catch { return ''; } })
+    .filter(value => value.startsWith('src/') && !value.includes('/../'));
+}
+
+function upgradeNarrengipfelContactSource(source) {
+  if (source.includes('content.emailSubject')) return source;
+  const legacy = /const mail\s*=\s*`mailto:\$\{content\.email\}\?subject=[^`]*`;/;
+  if (!legacy.test(source)) throw new Error("Der Kontaktlink im Webseiten-Renderer konnte nicht automatisch angepasst werden. Bitte src/js/elements/narrengipfel.js prüfen.");
+  return source.replace(legacy, [
+    "const subject = typeof content.emailSubject === 'string' ? content.emailSubject.trim() : '';",
+    "    const mail = `mailto:${content.email}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`;"
+  ].join('\n'));
+}
+
+function upgradeNarrengipfelImageSource(source) {
+  if (source.includes('function applyNarrengipfelImageLabels(')) return source;
+  const anchor = 'document.title = `${content.title} | SKV`;';
+  if (!source.includes(anchor)) throw new Error('Die KI-Labels im Narrengipfel-Renderer konnten nicht automatisch ergänzt werden. Bitte src/js/elements/narrengipfel.js prüfen.');
+  return source.replace(anchor, `applyNarrengipfelImageLabels(content);\n    ${anchor}`) + '\n' + window.applyNarrengipfelImageLabels.toString() + '\n';
+}
+
 const narrengipfelFieldInfo = {
   title: ["Überschrift", "Überschrift des jeweiligen Abschnitts auf der Narrengipfel-Seite."],
   motto: ["Motto", "Kurzer Leitsatz im Einstiegsbereich der Seite."],
   intro: ["Einleitung", "Einleitender Text unter dem Titel und Motto."],
-  email: ["Kontaktadresse", "Zentrale E-Mail-Adresse für die Kontaktbuttons und den FAQ-Platzhalter {{email}}."],
+  email: ["Mailadresse", "Zentrale E-Mail-Adresse für die Kontaktbuttons und den FAQ-Platzhalter {{email}}."],
+  emailSubject: ["Betreff (optional)", "Betreff der Kontakt-E-Mail. Leer lassen, um einen mailto-Link ohne Betreff zu verwenden."],
   idea: ["Die Idee", "Stellt das Konzept und die gemeinsamen Werte der Veranstaltung vor."],
   paragraphs: ["Textabsätze", "Jeder Eintrag wird als eigener Absatz dargestellt. Die Reihenfolge bleibt erhalten."],
   values: ["Gemeinsame Werte", "Karten mit Überschrift und Beschreibung der Werte."],
@@ -2569,6 +2619,11 @@ const narrengipfelFieldInfo = {
   text: ["Beschreibung", "Sichtbarer Beschreibungstext dieses Bereichs."],
   notice: ["Hinweis", "Ergänzender Hinweis: Eine Teilnahme ist auch ohne Bühnenauftritt möglich."],
   spirit: ["Gemeinschaftsgedanke", "Abschließender Text zum gemeinsamen Erlebnis auf der Bühne."],
+  quotes: ["Gastvereinszitate", "Freigegebene Zitate mit Vereinsname. Ohne Einträge entfällt der Bereich."],
+  club: ["Gastverein", "Name des Vereins; zusammen mit dem Zitat erforderlich."],
+  initials: ["Initialen", "Ohne Logo: Initialen oder automatisch die Anfangsbuchstaben der ersten beiden Vereinswörter."],
+  colors: ["Vereinsfarben", "Bis zu drei Hexfarben (#03A oder #0047AB) oder CSS-Farbnamen. Ungültige Farben werden ignoriert."],
+  border: ["Kreisrand", "2 Pixel Rand in der ersten gültigen Vereinsfarbe, sonst SKV-Blau."],
   review: ["Rückblick", "Texte, Kennzahlen und Video über die vergangene Veranstaltung."],
   stats: ["Kennzahlen", "Zahlen und ihre Beschriftungen im Rückblick, beispielsweise die Zahl der Vereine."],
   value: ["Wert", "Angezeigte Zahl oder Kurzangabe, beispielsweise „16“ oder „Rund 300“."],
@@ -2592,24 +2647,225 @@ const narrengipfelFieldInfo = {
   detailsUrl: ["Link zu Veranstaltungsdetails", "Optional, beispielsweise /veranstaltungen/?2027-04-03-18.30. Leer lassen, um den Detail-Link auszublenden."]
 };
 
+function validateNarrengipfel(data) {
+  const issues = [];
+  const report = (path, text) => issues.push({ path, text });
+  const hasText = value => typeof value === "string" && Boolean(value.trim());
+  const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  const text = (value, path, required = false) => {
+    if (value !== undefined && typeof value !== "string") report(path, "Bitte Text eingeben.");
+    else if (required && !value?.trim()) report(path, "Bitte ausfüllen.");
+  };
+  const date = value => {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const parsed = new Date(`${value}T00:00:00Z`);
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  };
+  const windowDate = value => {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}-\d{2}:\d{2}$/.test(value)) return false;
+    return date(value.slice(0, 10)) && +value.slice(11, 13) < 24 && +value.slice(14) < 60;
+  };
+  const safePath = value => {
+    if (typeof value !== "string" || !/^(?:\/(?!\/)|\.\.?\/|https:\/\/)/i.test(value) || /[\s\\\u0000-\u001f]/.test(value)) return false;
+    try {
+      const url = new URL(value, "https://skvonline.github.io/");
+      return url.protocol === "https:" && !url.username && !url.password;
+    } catch { return false; }
+  };
+  const imageMetadata = (value, path, hasImage) => {
+    for (const key of ['ki', 'teilweiseKi']) if (value[key] !== undefined && typeof value[key] !== 'boolean') report(`${path}.${key}`, 'KI-Kennzeichnung muss true oder false sein.');
+    if (value.ki === true && value.teilweiseKi === true) report(`${path}.ki`, 'KI und Teilweise KI dürfen nicht gleichzeitig aktiviert sein.');
+    if (value.theme !== undefined && !['', 'black', 'white'].includes(value.theme)) report(`${path}.theme`, 'Label-Farbe muss Schwarz oder Weiß sein.');
+    if (value.ki === true || value.teilweiseKi === true) {
+      if (!['black', 'white'].includes(value.theme)) report(`${path}.theme`, 'Für ein KI-Bild bitte die Label-Farbe Schwarz oder Weiß auswählen.');
+      if (!hasImage) report(path, 'Für die KI-Kennzeichnung fehlt der Bildpfad.');
+    }
+  };
+  const section = (value, path) => {
+    if (value === undefined) return false;
+    if (!object(value)) { report(path, "Bitte ein gültiges JSON-Objekt verwenden."); return false; }
+    return true;
+  };
+  const list = (value, path, visit) => {
+    if (value === undefined) return;
+    if (!Array.isArray(value)) { report(path, "Bitte eine Liste verwenden."); return; }
+    value.forEach((item, index) => {
+      const itemPath = `${path}.${index}`;
+      if (item == null) report(itemPath, "Leeren Listeneintrag entfernen oder vollständig ausfüllen.");
+      else visit(item, itemPath);
+    });
+  };
+  const image = (value, path) => {
+    if (!section(value, path)) return;
+    imageMetadata(value, path, hasText(value.src));
+    text(value.src, `${path}.src`);
+    text(value.alt, `${path}.alt`);
+    text(value.caption, `${path}.caption`);
+    if (typeof value.src === "string" && value.src.trim()) {
+      if (!safePath(value.src)) report(`${path}.src`, "Lokalen Pfad (/…, ./…, ../…) oder gültige HTTPS-Adresse verwenden; Leerzeichen im Pfad kodieren.");
+      if (!hasText(value.alt)) report(`${path}.alt`, "Für ein vorhandenes Bild einen Alternativtext angeben.");
+    } else if (hasText(value.alt) || hasText(value.caption)) report(`${path}.src`, "Zu diesen Bildangaben fehlt der Bildpfad.");
+  };
+  if (!object(data)) return [{ path: "", text: "Narrengipfel benötigt ein JSON-Objekt." }];
+  text(data.title, "title", true);
+  text(data.email, "email", true);
+  text(data.emailSubject, "emailSubject");
+  if (typeof data.emailSubject === "string" && /[\r\n]/.test(data.emailSubject)) report("emailSubject", "Betreff bitte ohne Zeilenumbrüche eingeben.");
+  if (typeof data.email === "string" && data.email.trim() && !/^[^\s@<>:;,?&#]+@[^\s@<>:;,?&#]+\.[^\s@<>:;,?&#]+$/.test(data.email)) report("email", "Gültige E-Mail-Adresse ohne mailto:, Leerzeichen oder zusätzliche Empfänger eingeben.");
+  for (const key of ["motto", "intro"]) text(data[key], key);
+  if (section(data.idea, "idea")) {
+    text(data.idea.title, "idea.title");
+    list(data.idea.paragraphs, "idea.paragraphs", (value, path) => text(value, path, true));
+    list(data.idea.values, "idea.values", (value, path) => {
+      if (section(value, path)) { text(value.title, `${path}.title`, true); text(value.text, `${path}.text`, true); }
+    });
+  }
+  if (section(data.stage, "stage")) for (const key of ["title", "text", "notice", "spirit"]) text(data.stage[key], `stage.${key}`);
+  if (section(data.join, "join")) for (const key of ["title", "text"]) text(data.join[key], `join.${key}`);
+  image(data.logo, "logo");
+  if (section(data.media, "media")) {
+    image(data.media.hero, "media.hero");
+    image(data.media.stage, "media.stage");
+    list(data.media.gallery, "media.gallery", (value, path) => {
+      image(value, path);
+      if (object(value) && !hasText(value.src)) report(`${path}.src`, "Galeriebild benötigt einen Bildpfad; leere Einträge entfernen.");
+    });
+  }
+  if (section(data.review, "review")) {
+    text(data.review.title, "review.title");
+    list(data.review.paragraphs, "review.paragraphs", (value, path) => text(value, path, true));
+    list(data.review.stats, "review.stats", (value, path) => {
+      if (section(value, path)) { text(value.value, `${path}.value`, true); text(value.label, `${path}.label`, true); }
+    });
+    list(data.review.quotes, "review.quotes", (value, path) => {
+      if (!section(value, path)) return;
+      text(value.text, `${path}.text`, true);
+      text(value.club, `${path}.club`, true);
+      text(value.logo, `${path}.logo`);
+      imageMetadata(value, path, hasText(value.logo));
+      text(value.initials, `${path}.initials`);
+      if (typeof value.logo === "string" && value.logo.trim() && !safePath(value.logo)) report(`${path}.logo`, "Vereinslogo benötigt einen lokalen Pfad oder eine gültige HTTPS-Adresse.");
+      if (value.border !== undefined && typeof value.border !== "boolean") report(`${path}.border`, "Kreisrand muss true oder false sein.");
+      list(value.colors, `${path}.colors`, (color, colorPath) => text(color, colorPath));
+    });
+    if (section(data.review.video, "review.video")) {
+      const video = data.review.video;
+      for (const key of ["src", "provider", "title", "caption"]) text(video[key], `review.video.${key}`);
+      if (video.provider && video.provider !== "instagram") report("review.video.provider", "Instagram oder direkte Videodatei auswählen.");
+      if (typeof video.src === "string" && video.src.trim()) {
+        text(video.title, "review.video.title", true);
+        if (video.provider === "instagram") {
+          try {
+            const url = new URL(video.src);
+            if (url.protocol !== "https:" || !["instagram.com", "www.instagram.com"].includes(url.hostname) || url.username || url.password || url.port || !/^\/reel\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) throw new Error();
+          } catch { report("review.video.src", "Öffentliche Instagram-Reel-URL verwenden: https://www.instagram.com/reel/REEL_ID/."); }
+        } else if (!safePath(video.src) || !/\.mp4(?:[?#]|$)/i.test(video.src)) report("review.video.src", "Direktes Video benötigt einen lokalen MP4-Pfad oder eine HTTPS-Adresse zu einer MP4-Datei.");
+      }
+    }
+  }
+  if (data.next != null && section(data.next, "next")) {
+    const next = data.next;
+    for (const key of ["edition", "location", "date"]) text(next[key], `next.${key}`, true);
+    for (const key of ["eyebrow", "text", "detailsUrl", "publishAt", "deleteAt"]) text(next[key], `next.${key}`);
+    if (next.date && !date(next.date)) report("next.date", "Gültiges Veranstaltungsdatum im Format JJJJ-MM-TT eingeben.");
+    for (const key of ["publishAt", "deleteAt"]) if (next[key] && !windowDate(next[key])) report(`next.${key}`, "Gültigen Zeitpunkt im Format JJJJ-MM-TT-HH:mm eingeben.");
+    if (windowDate(next.publishAt) && windowDate(next.deleteAt) && next.publishAt >= next.deleteAt) report("next.deleteAt", "Ausblenden muss nach der Veröffentlichung liegen.");
+    if (date(next.date) && windowDate(next.publishAt) && next.publishAt.slice(0, 10) > next.date) report("next.publishAt", "Veröffentlichung darf nicht erst nach dem Veranstaltungstag beginnen.");
+    if (hasText(next.detailsUrl)) {
+      if (!safePath(next.detailsUrl)) report("next.detailsUrl", "Details benötigen einen lokalen Link oder eine gültige HTTPS-Adresse.");
+      else {
+        const match = /[?](\d{4}-\d{2}-\d{2})-(\d{2})\.(\d{2})(?:$|[&#])/.exec(next.detailsUrl);
+        if (match && (!date(match[1]) || +match[2] > 23 || +match[3] > 59)) report("next.detailsUrl", "Der Veranstaltungslink enthält ein ungültiges Datum oder eine ungültige Uhrzeit.");
+        else if (match && date(next.date) && match[1] !== next.date) report("next.detailsUrl", "Datum im Veranstaltungslink stimmt nicht mit dem Veranstaltungsdatum überein.");
+      }
+    }
+  }
+  return issues;
+}
+
 function createNarrengipfelEditor(value) {
   const schema = specs.narrengipfel.template;
-  function editor(sample, current, path) {
-    if (path === "review.video") sample = { provider: "", ...sample };
-    const key = path.split('.').pop();
+  const controls = new Map();
+  function imageSources(value) {
+    if (typeof value !== 'string' || !value.trim()) return [];
+    try {
+      const url = new URL(value, CONFIG.DEFAULT_ASSET_BASE_URL);
+      if (url.protocol !== 'https:' || url.username || url.password) return [];
+      if (/^https:\/\//i.test(value)) return [url.href];
+      const path = url.pathname.replace(/^\//, '');
+      const selected = typeof selectedEntryImageFiles !== 'undefined' && selectedEntryImageFiles.get(decodeURIComponent(path));
+      if (selected?.objectUrl) return [selected.objectUrl];
+      const branches = [typeof getTargetBranch === 'function' ? getTargetBranch() : CONFIG.DEFAULT_TARGET_BRANCH,
+        typeof getSourceBranch === 'function' ? getSourceBranch() : CONFIG.DEFAULT_SOURCE_BRANCH];
+      return [...new Set([...branches.map(branch => `https://raw.githubusercontent.com/${CONFIG.GITHUB_OWNER}/${CONFIG.GITHUB_REPO}/${encodeURIComponent(branch)}/${path}`), url.href])];
+    } catch { return []; }
+  }
+  function imageMetadataControls(current, path, input, previewWrap, touch) {
+    const original = current && typeof current === 'object' ? current : {};
+    const group = document.createElement('div');
+    group.className = 'image-options';
+    const controls = {};
+    let changed = false;
+    for (const [key, title] of [['ki', 'KI'], ['teilweiseKi', 'Teilweise KI'], ['theme', 'Label-Farbe']]) {
+      const label = document.createElement('label');
+      label.textContent = title;
+      const control = document.createElement(key === 'theme' ? 'select' : 'input');
+      control.dataset.imageMeta = key;
+      control.dataset.narrengipfelPath = `${path}.${key}`;
+      if (key === 'theme') {
+        for (const [value, title] of [['', 'Keine'], ['black', 'Schwarz'], ['white', 'Weiß']]) {
+          const option = document.createElement('option');
+          option.value = value; option.textContent = title; control.append(option);
+        }
+        control.value = original.theme || '';
+      } else { control.type = 'checkbox'; control.checked = original[key] === true; }
+      controls[key] = control;
+      label.append(control); group.append(label);
+    }
+    const read = () => {
+      if (!changed) return Object.fromEntries(['ki', 'teilweiseKi', 'theme'].filter(key => original[key] !== undefined).map(key => [key, original[key]]));
+      return { ki: controls.ki.checked, teilweiseKi: controls.teilweiseKi.checked, ...(controls.theme.value ? { theme: controls.theme.value } : {}) };
+    };
+    const refresh = () => renderImageLabelPreview(previewWrap, read(), Boolean(input.value?.trim()) && !previewWrap.previewUnavailable);
+    for (const [key, control] of Object.entries(controls)) control.addEventListener('change', () => {
+      changed = true; touch();
+      if (key === 'ki' && control.checked) controls.teilweiseKi.checked = false;
+      if (key === 'teilweiseKi' && control.checked) controls.ki.checked = false;
+      refresh();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    return { group, read, refresh };
+  }
+  function editor(sample, current, path, parentCurrent) {
+    const schemaPath = path.replace(/\.\d+(?=\.|$)/g, ".item");
+    if (schemaPath === "review.video") sample = { provider: "", ...sample };
+    if (schemaPath === "review.quotes") sample = [{ text: "", club: "", logo: "", initials: "", colors: [""], border: false }];
+    const key = schemaPath.split('.').pop();
     const specificInfo = {
+      "review.quotes.item.colors.item": ["Vereinsfarbe", "Hexfarbe mit drei oder sechs Stellen oder CSS-Farbname. Die Webseite verwendet die ersten drei gültigen Farben."],
+      "review.video.caption": ["Videobeschreibung (MP4)", "Optionale Beschreibung unter dem eigenen MP4-Player. Für Instagram wird dieses Feld nicht ausgegeben."],
+      "review.quotes.item": ["Gastvereinszitat", "Zitat und Vereinsname pflegen. Logo hat Vorrang vor Initialen; Farben bestimmen Hintergrund beziehungsweise optionalen Rand."],
+      "review.quotes.item.logo": ["Vereinslogo", "Lokaler Pfad (/src/, ./ oder ../) oder HTTPS-Bildadresse. Externe Bilder werden ohne Referrer geladen. Bei Bildfehler erscheint ein Strich."],
       "media.stage": ["Bühnenbild", "Bild im Abschnitt über die Bühnenauftritte; mit Alternativtext und optionaler Unterschrift."],
-      "review.video.provider": ["Videoquelle", "Instagram bindet das öffentliche Reel ein und stellt eine Verbindung zu Instagram her. Wird die Einbettung blockiert, bleibt ein Link zum Reel sichtbar. Direkte Videodateien verwenden den eigenen Player."],
+      "review.video.provider": ["Videoquelle", "Erst nach „Instagram laden“ verbindet sich die Webseite mit Instagram. Die Zustimmung gilt nur für die aktuelle Seitenansicht und kann widerrufen werden. Ein direkter Reel-Link bleibt verfügbar. Direkte Videodateien verwenden den eigenen Player."],
       "review.video.src": ["Video-URL oder Dateipfad", "Für Instagram die öffentliche Reel-URL eintragen, beispielsweise https://www.instagram.com/reel/REEL_ID/. Für direkte Videos eine MP4-URL oder einen Dateipfad verwenden. Leer lassen, um den Videobereich auszublenden."],
       "review.video.title": ["Videotitel", "Beschreibender Titel des Rückblickvideos für die zugängliche Benennung des Players."],
       "media.gallery.item": ["Galeriebild", "Bild in der Galerie mit Dateipfad, Alternativtext und optionaler Bildunterschrift."],
       "idea.values.item": ["Wertekarte", "Ein gemeinsamer Wert mit Überschrift und Beschreibung."],
       "review.stats.item": ["Kennzahl", "Eine Zahl oder Kurzangabe und ihre erklärende Beschriftung im Rückblick."]
     };
-    const [title, help] = specificInfo[path] || narrengipfelFieldInfo[key] || ["Textabsatz", "Text dieses Absatzes; wird in der angegebenen Reihenfolge angezeigt."];
-    const wrapper = document.createElement("div");
-    wrapper.className = "narrengipfel-field form-field";
-    const heading = document.createElement("div");
+    const [title, help] = specificInfo[schemaPath] || narrengipfelFieldInfo[key] || ["Textabsatz", "Text dieses Absatzes; wird in der angegebenen Reihenfolge angezeigt."];
+    const foldable = Boolean(path) && !path.includes(".") && sample !== null && typeof sample === "object";
+    const wrapper = document.createElement(foldable ? "details" : "div");
+    wrapper.className = "narrengipfel-field form-field" + (foldable ? " narrengipfel-section" : "");
+    if (foldable) wrapper.open = path === "next";
+    const isContainer = sample !== null && typeof sample === "object";
+    if (isContainer && path) wrapper.dataset.narrengipfelPath = path;
+    let edited = false;
+    const touch = () => { edited = true; };
+    wrapper.addEventListener("input", touch);
+    wrapper.addEventListener("change", touch);
+    const heading = document.createElement(foldable ? "summary" : "div");
     heading.className = "narrengipfel-field-heading";
     const label = document.createElement("label");
     label.textContent = title;
@@ -2621,41 +2877,89 @@ function createNarrengipfelEditor(value) {
     const explanation = document.createElement("p");
     explanation.textContent = help;
     info.append(toggle, explanation);
-    heading.append(label, info);
-    wrapper.append(heading);
+    if (foldable) {
+      heading.append(label);
+      explanation.className = "narrengipfel-hint";
+      wrapper.append(heading, explanation);
+    } else {
+      heading.append(label, info);
+      wrapper.append(heading);
+    }
     if (Array.isArray(sample)) {
       const list = document.createElement("div");
       list.className = "narrengipfel-list";
       const rows = [];
+      let addButton;
+      const updateRows = () => {
+        if (addButton && schemaPath === "review.quotes.item.colors") addButton.disabled = rows.length >= 3;
+        rows.forEach((row, index) => {
+          const oldPath = row.rowPath;
+          const newPath = `${wrapper.dataset.narrengipfelPath || path}.${index}`;
+          row.rowPath = newPath;
+          for (const node of [row, ...row.querySelectorAll("[data-narrengipfel-path]")]) {
+            if (typeof node.rowPath === "string" && (node.rowPath === oldPath || node.rowPath.startsWith(`${oldPath}.`))) node.rowPath = newPath + node.rowPath.slice(oldPath.length);
+            const nodePath = node.dataset.narrengipfelPath;
+            if (typeof nodePath === "string" && (nodePath === oldPath || nodePath.startsWith(`${oldPath}.`))) node.dataset.narrengipfelPath = newPath + nodePath.slice(oldPath.length);
+            if (node.dataset.quoteMode === oldPath) node.dataset.quoteMode = newPath;
+          }
+          if (row.moveUp) row.moveUp.disabled = index === 0;
+          if (row.moveDown) row.moveDown.disabled = index === rows.length - 1;
+        });
+      };
       const add = (item) => {
-        const child = editor(sample[0], item, `${path}.item`);
+        const childPath = `${wrapper.dataset.narrengipfelPath || path}.${rows.length}`;
+        const child = editor(sample[0], item, childPath);
+        child.rowPath = childPath;
         const remove = document.createElement("button");
         remove.type = "button";
-        remove.textContent = "Eintrag entfernen";
+        remove.textContent = schemaPath === "review.quotes.item.colors" ? "Farbe entfernen" : "Eintrag entfernen";
         remove.addEventListener("click", () => {
           rows.splice(rows.indexOf(child), 1);
           child.remove();
+          updateRows();
           wrapper.dispatchEvent(new Event("input", { bubbles: true }));
         });
+        if (schemaPath !== "review.quotes.item.colors") {
+          for (const [direction, title] of [[-1, "Nach oben"], [1, "Nach unten"]]) {
+            const move = document.createElement("button");
+            move.type = "button";
+            move.textContent = title;
+            move.addEventListener("click", () => {
+              const index = rows.indexOf(child), target = index + direction;
+              if (target < 0 || target >= rows.length) return;
+              [rows[index], rows[target]] = [rows[target], rows[index]];
+              rows.forEach(row => list.append(row));
+              updateRows();
+              wrapper.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+            if (direction < 0) child.moveUp = move; else child.moveDown = move;
+            child.append(move);
+          }
+        }
         child.append(remove);
         rows.push(child);
         list.append(child);
+        updateRows();
       };
       (Array.isArray(current) ? current : []).forEach(add);
       const button = document.createElement("button");
+      addButton = button;
       button.type = "button";
-      button.textContent = "Eintrag hinzufügen";
+      button.textContent = schemaPath === "review.quotes.item.colors" ? "Farbe hinzufügen" : "Eintrag hinzufügen";
       button.addEventListener("click", () => {
         add(typeof sample[0] === "object" ? {} : "");
         wrapper.dispatchEvent(new Event("input", { bubbles: true }));
       });
       wrapper.append(list, button);
-      wrapper.readValue = () => rows.map(row => row.readValue());
+      updateRows();
+      wrapper.readValue = () => current !== undefined && !Array.isArray(current) && !edited ? current : rows.map(row => row.readValue());
     } else if (sample && typeof sample === "object") {
       const content = document.createElement("div");
       content.className = "narrengipfel-group";
-      const children = Object.entries(sample).map(([name, example]) => {
-        const child = editor(example, current?.[name], path ? `${path}.${name}` : name);
+      const children = Object.entries(sample).filter(([name]) =>
+        !(schemaPath === "media.hero" && name === "caption") && name !== "participationNote" &&
+        !(schemaPath === "review.quotes.item" && name === "placeholder")).map(([name, example]) => {
+        const child = editor(example, current?.[name], path ? `${path}.${name}` : name, current);
         content.append(child);
         return [name, child];
       });
@@ -2668,25 +2972,73 @@ function createNarrengipfelEditor(value) {
         control.append(enabled, " Nächste Ausgabe bewerben");
         const sync = () => {
           content.hidden = !enabled.checked;
-          content.querySelectorAll("input, textarea, button").forEach(input => { input.disabled = !enabled.checked; });
+          content.querySelectorAll("input, textarea, select, button").forEach(input => { input.disabled = !enabled.checked; });
         };
-        enabled.addEventListener("change", sync);
+        enabled.addEventListener("change", () => { touch(); sync(); });
         wrapper.append(control);
         sync();
       }
       wrapper.append(content);
+      let quoteMode;
+      if (schemaPath === "review.quotes.item") {
+        quoteMode = document.createElement("select");
+        quoteMode.dataset.quoteMode = path;
+        quoteMode.dataset.narrengipfelPath = `${path}.displayMode`;
+        for (const [value, title] of [["image", "Vereinsbild"], ["initials", "Initialen und Vereinsfarben"]]) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = title;
+          quoteMode.append(option);
+        }
+        quoteMode.value = typeof current?.logo === "string" && current.logo.trim() ? "image" : "initials";
+        const modeLabel = document.createElement("label");
+        modeLabel.textContent = "Darstellung";
+        modeLabel.append(quoteMode);
+        wrapper.append(modeLabel, content);
+        const sync = () => {
+          const imageMode = quoteMode.value === "image";
+          for (const [name, child] of children) {
+            if (["logo", "initials", "colors", "border"].includes(name)) child.hidden = imageMode ? name !== "logo" : name === "logo";
+          }
+        };
+        quoteMode.addEventListener("change", () => { touch(); sync(); wrapper.dispatchEvent(new Event("input", { bubbles: true })); });
+        sync();
+      }
       wrapper.readValue = () => {
         if (enabled && !enabled.checked) return null;
+        if (current !== undefined && (current === null || typeof current !== "object" || Array.isArray(current)) && !edited) return current;
         const result = {
           ...(current && typeof current === "object" ? current : {}),
           ...Object.fromEntries(children.map(([name, child]) => [name, child.readValue()]))
         };
-        if (path === "review.video" && !result.provider) delete result.provider;
+        const imageChild = children.find(([name, child]) => ['src', 'logo'].includes(name) && child.readImageMetadata);
+        if (imageChild) {
+          for (const key of ['ki', 'teilweiseKi', 'theme']) delete result[key];
+          Object.assign(result, imageChild[1].readImageMetadata());
+        }
+        if (schemaPath === "review.video" && !result.provider) delete result.provider;
+        if (schemaPath === "review.video" && result.provider === "instagram") delete result.caption;
+        if (schemaPath === "media.hero") delete result.caption;
+        if (schemaPath === "review.quotes.item") {
+          delete result.placeholder;
+          if (quoteMode?.value === "initials") { result.logo = ""; delete result.ki; delete result.teilweiseKi; delete result.theme; }
+          else { delete result.initials; delete result.colors; delete result.border; }
+        }
+        if (!path) delete result.participationNote;
         return result;
       };
+      if (schemaPath === "review.quotes.item") {
+        const profile = document.createElement("div");
+        profile.className = "quote-profile-preview";
+        profile.dataset.quoteProfile = "true";
+        profile.setAttribute("role", "img");
+        profile.setAttribute("aria-label", "Profilvorschau des Gastvereins");
+        profile.readQuote = () => ({ ...wrapper.readValue(), displayMode: quoteMode.value });
+        wrapper.append(profile);
+      }
     } else {
-      const multiline = ["intro", "text", "notice", "spirit", "item"].includes(key);
-      const isProvider = path === "review.video.provider";
+      const multiline = ["intro", "text", "notice", "spirit", "item"].includes(key) && schemaPath !== "review.quotes.item.colors.item";
+      const isProvider = schemaPath === "review.video.provider";
       const input = document.createElement(isProvider ? "select" : multiline ? "textarea" : "input");
       if (isProvider) {
         for (const [value, text] of [["", "Direkte Videodatei (MP4)"], ["instagram", "Instagram-Reel"]]) {
@@ -2699,20 +3051,261 @@ function createNarrengipfelEditor(value) {
       input.id = `narrengipfel-${path.replaceAll('.', '-')}-${createNarrengipfelEditor.nextId++}`;
       label.htmlFor = input.id;
       input.dataset.narrengipfelPath = path;
+      controls.set(path, { input, wrapper });
+      if (typeof sample === "boolean") {
+        input.type = "checkbox";
+        input.checked = current === true;
+      }
       if (key === "date") input.type = "date";
       if (["publishAt", "deleteAt"].includes(key)) input.type = "datetime-local";
       if (key === "email") input.type = "email";
+      if (["title", "email", "next.date", "next.edition", "next.location"].includes(path) ||
+          /^review\.quotes\.\d+\.(text|club)$/.test(path)) {
+        input.required = true;
+        label.textContent += " *";
+      }
+      if (key === "src" || key === "detailsUrl" || schemaPath === "review.quotes.item.logo") input.spellcheck = false;
       input.value = ["publishAt", "deleteAt"].includes(key)
         ? toGalleryDateTimeInputValue(current || "") : (current ?? "");
       wrapper.append(input);
-      wrapper.readValue = () => ["publishAt", "deleteAt"].includes(key)
-        ? input.value.replace('T', '-') : input.value;
+      let readImageValue;
+      const isImagePath = schemaPath === "logo.src" || schemaPath === "review.quotes.item.logo" || /^media\.(?:hero|stage|gallery\.item)\.src$/.test(schemaPath);
+      if (isImagePath) {
+        input.value = current ?? "";
+        input.dataset.narrengipfelImage = "true";
+        input.dataset.pathPrefix = schemaPath === "logo.src" ? "src/img/" : "src/img/narrengipfel/";
+        input.readOnly = true;
+        const pathRow = document.createElement("div");
+        const prefix = document.createElement("span");
+        prefix.className = "input-prefix";
+        const action = document.createElement("button");
+        action.type = "button";
+        action.className = "input-suffix-action";
+        action.textContent = "🔁";
+        const previewWrap = document.createElement("div");
+        previewWrap.className = "image-preview-wrap";
+        previewWrap.hidden = schemaPath === 'review.quotes.item.logo';
+        const preview = document.createElement("img");
+        preview.className = "image-preview";
+        preview.alt = "Ausgewähltes Bild";
+        preview.referrerPolicy = "no-referrer";
+        const previewError = document.createElement('p');
+        previewError.className = 'narrengipfel-hint';
+        previewError.setAttribute('role', 'status');
+        previewError.hidden = true;
+        let sources = [];
+        let sourceSignature;
+        readImageValue = () => !input.value?.trim() ? "" : /^https?:\/\//i.test(input.value) ? input.value : `${prefix.textContent}${input.value}`;
+        const setImageValue = value => {
+          const external = typeof value === "string" && /^https?:\/\//i.test(value);
+          pathRow.className = "input-with-prefix has-suffix-action" + (external ? " is-external-source" : "");
+          const split = typeof value === "string" && !external ? value.lastIndexOf('/') : -1;
+          prefix.textContent = split >= 0 ? value.slice(0, split + 1) : `/${input.dataset.pathPrefix}`;
+          input.dataset.displayPrefix = prefix.textContent;
+          input.value = split >= 0 ? value.slice(split + 1) : value ?? "";
+        };
+        setImageValue(current);
+        pathRow.append(prefix, input, action);
+        previewWrap.append(preview, previewError);
+        wrapper.append(pathRow, previewWrap);
+        const metaPath = schemaPath === 'review.quotes.item.logo' ? path.slice(0, -5) : path.slice(0, -4);
+        const metadata = imageMetadataControls(parentCurrent, metaPath, input, previewWrap, touch);
+        wrapper.readImageMetadata = metadata.read;
+        wrapper.append(metadata.group);
+        const show = () => {
+          if (typeof input.value !== "string") { preview.hidden = true; return; }
+          const value = readImageValue();
+          action.title = value ? "Bild tauschen oder entfernen" : "Bild hinzufügen";
+          action.setAttribute("aria-label", action.title);
+          const nextSources = imageSources(value);
+          const signature = JSON.stringify(nextSources);
+          if (sourceSignature !== signature) {
+            sourceSignature = signature;
+            sources = [...nextSources];
+            preview.hidden = sources.length === 0;
+            previewWrap.previewUnavailable = preview.hidden;
+            previewError.hidden = true;
+            preview.className = "image-preview" + (preview.hidden ? " hidden" : "");
+            if (sources.length) preview.src = sources.shift();
+          }
+          metadata.refresh();
+        };
+        preview.addEventListener("error", () => {
+          if (sources.length) { preview.src = sources.shift(); return; }
+          preview.hidden = true;
+          preview.className = "image-preview hidden";
+          previewWrap.previewUnavailable = true;
+          previewError.textContent = 'Bild konnte nicht geladen werden. Bitte Bildauswahl oder Adresse prüfen.';
+          previewError.hidden = false;
+          metadata.refresh();
+        });
+        input.addEventListener("input", show);
+        action.addEventListener("click", async () => {
+          try {
+            const source = await openGallerySourceDialog({ allowNone: true });
+            if (!source) return;
+            let next;
+            if (source === "none") next = "";
+            if (source === "new") {
+              const file = await pickSingleLocalImage();
+              if (!file) return;
+              if (!/\.(png|jpe?g|gif|webp|svg|avif)$/i.test(file.name)) throw new Error("Bitte eine unterstützte Bilddatei auswählen.");
+              rememberEntryImageFile(file, input);
+              next = `/${input.dataset.pathPrefix}${encodeURIComponent(getFilenameOnly(file.name))}`;
+            }
+            if (source === "internal") {
+              const files = await fetchInternalEntryImages(input);
+              const filename = await openInternalGalleryImageDialog(files, { relativePrefix: input.dataset.pathPrefix, repoPrefix: input.dataset.pathPrefix, selectedFileMap: selectedEntryImageFiles });
+              if (!filename) return;
+              next = `/${input.dataset.pathPrefix}${encodeURIComponent(getFilenameOnly(filename))}`;
+            }
+            if (source === "external") {
+              const url = window.prompt("Externe Bildadresse (https://…):", /^https:\/\//i.test(input.value) ? input.value : "");
+              if (url === null) return;
+              const parsed = new URL(url.trim());
+              if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error("Bitte eine gültige HTTPS-Bildadresse ohne Zugangsdaten verwenden.");
+              next = parsed.href;
+            }
+            if (next === undefined) return;
+            setImageValue(next);
+            sourceSignature = undefined;
+            touch();
+            show();
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+          } catch (error) { window.alert(`Bild konnte nicht ausgewählt werden: ${error.message}`); }
+        });
+        show();
+      }
+      if (schemaPath === "review.quotes.item.colors.item") {
+        const picker = document.createElement("input");
+        picker.type = "color";
+        picker.setAttribute("aria-label", "Vereinsfarbe auswählen");
+        const sync = () => {
+          if (/^#[0-9a-f]{6}$/i.test(input.value)) picker.value = input.value;
+          else if (/^#[0-9a-f]{3}$/i.test(input.value)) picker.value = '#' + [...input.value.slice(1)].map(char => char + char).join('');
+          else if (input.value && typeof CSS !== 'undefined' && CSS.supports('color', input.value)) {
+            const canvas = document.createElement('canvas');
+            const context = typeof canvas.getContext === 'function' && canvas.getContext('2d');
+            if (context) { context.fillStyle = input.value; if (/^#[0-9a-f]{6}$/i.test(context.fillStyle)) picker.value = context.fillStyle; }
+          }
+        };
+        sync();
+        input.addEventListener("input", sync);
+        picker.addEventListener("input", () => { input.value = picker.value; touch(); input.dispatchEvent(new Event("input", { bubbles: true })); });
+        wrapper.append(picker);
+        if (typeof EyeDropper !== "undefined") {
+          const pipette = document.createElement("button");
+          pipette.type = "button";
+          pipette.textContent = "Pipette";
+          pipette.addEventListener("click", async () => {
+            try {
+              const color = await new EyeDropper().open();
+              input.value = color.sRGBHex;
+              touch(); sync();
+              input.dispatchEvent(new Event("input", { bubbles: true }));
+            } catch (error) { if (error.name !== "AbortError") window.alert("Die Pipette ist momentan nicht verfügbar. Bitte den Farbwähler verwenden."); }
+          });
+          wrapper.append(pipette);
+        }
+      }
+      const assignedValue = input.value;
+      const invalidImport = current !== undefined && (typeof current !== typeof sample ||
+        (typeof current === "string" && current && !assignedValue));
+      wrapper.readValue = () => invalidImport && !edited ? current : typeof sample === "boolean" ? input.checked : ["publishAt", "deleteAt"].includes(key)
+        ? input.value.replace('T', '-') : readImageValue ? readImageValue() : input.value;
+      if (typeof current === "string" && current && !assignedValue) {
+        const hint = document.createElement("p");
+        hint.className = "narrengipfel-hint";
+        hint.textContent = `Importierter Wert „${current}“ kann nicht angezeigt werden. Bitte korrigieren; bis dahin bleibt er zur Prüfung erhalten.`;
+        wrapper.append(hint);
+      }
     }
     return wrapper;
   }
   const root = editor(schema, value, "");
   root.firstChild.remove();
   root.dataset.narrengipfelEditor = "true";
+  const contactPreview = document.createElement("p");
+  contactPreview.className = "narrengipfel-hint";
+  const refresh = () => {
+    const data = root.readValue() || {};
+    const email = typeof data.email === "string" ? data.email.trim() : "";
+    const subject = typeof data.emailSubject === "string" ? data.emailSubject.trim() : "";
+    contactPreview.textContent = email ? `Kontaktlink: mailto:${email}${subject ? `?subject=${encodeURIComponent(subject)}` : ""}` : "Für den Kontaktlink bitte eine Mailadresse eintragen.";
+    const caption = controls.get("review.video.caption");
+    if (caption) caption.wrapper.hidden = data.review?.video?.provider === "instagram";
+    root.querySelectorAll("[data-quote-profile]").forEach(profile => {
+      if (typeof profile.readQuote !== "function") return;
+      const quote = profile.readQuote();
+      if (!quote || typeof quote !== "object") return;
+      const selectedPath = typeof quote.logo === 'string' ? quote.logo.replace(/^(?:\.\/|\/)/, '') : '';
+      let selectedImage;
+      try { selectedImage = typeof selectedEntryImageFiles !== 'undefined' && selectedEntryImageFiles.get(decodeURIComponent(selectedPath)); } catch { /* Invalid paths remain visible in validation. */ }
+      const signature = JSON.stringify([quote.displayMode, quote.logo, quote.initials, quote.colors, quote.border, quote.club, quote.ki, quote.teilweiseKi, quote.theme, selectedImage?.objectUrl]);
+      if (profile.profileSignature === signature) return;
+      profile.profileSignature = signature;
+      profile.replaceChildren();
+      const avatar = document.createElement("span");
+      avatar.className = "quote-preview-avatar";
+      avatar.setAttribute("aria-hidden", "true");
+      const colors = (Array.isArray(quote.colors) ? quote.colors : []).filter(color =>
+        typeof color === "string" && (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ||
+          (/^[a-z]+$/i.test(color) && !["transparent", "currentcolor", "inherit", "initial", "unset", "revert"].includes(color.toLowerCase()) &&
+            typeof CSS !== "undefined" && CSS.supports("color", color)))).slice(0, 3);
+      if (quote.border === true) avatar.style.border = `2px solid ${colors[0] || "#0047AB"}`;
+      if (quote.displayMode === 'image' || (typeof quote.logo === "string" && quote.logo.trim())) {
+        if (/^(?:\/(?!\/)|\.\.?\/|https:\/\/)/i.test(quote.logo)) {
+          const img = document.createElement("img");
+          img.alt = "";
+          img.referrerPolicy = "no-referrer";
+          const sources = /[\s\\\u0000-\u001f]/.test(quote.logo) ? [] : imageSources(quote.logo);
+          if (sources.length) img.src = sources.shift();
+          else avatar.textContent = "–";
+          img.loading = "lazy";
+          img.decoding = "async";
+          img.addEventListener("error", () => {
+            if (sources.length) { img.src = sources.shift(); return; }
+            avatar.textContent = "–";
+            renderImageLabelPreview(profile, quote, false);
+          });
+          if (img.src) avatar.append(img);
+        } else avatar.textContent = "–";
+      } else {
+        avatar.textContent = (typeof quote.initials === "string" && quote.initials.trim()) || (typeof quote.club === "string" ? quote.club.trim() : "").split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("") || "–";
+        if (colors.length) {
+          avatar.style.background = colors.length === 1 ? colors[0] : `linear-gradient(135deg, ${colors.join(", ")})`;
+          avatar.style.color = "white";
+          avatar.style.textShadow = "0 1px 3px #333";
+        }
+      }
+      profile.append(avatar);
+      renderImageLabelPreview(profile, quote, typeof quote.logo === 'string' && Boolean(quote.logo.trim()));
+    });
+  };
+  const status = document.createElement("p");
+  status.className = "narrengipfel-hint";
+  status.setAttribute("role", "status");
+  const updateStatus = () => {
+    const data = root.readValue();
+    const next = data?.next;
+    if (next == null) { status.textContent = "Nächste Ausgabe deaktiviert: Die allgemeine Einladung wird angezeigt."; return; }
+    const issues = validateNarrengipfel(data).filter(issue => issue.path === "next" || issue.path.startsWith("next."));
+    if (issues.length) { status.textContent = "Nächste Ausgabe: Bitte die Angaben prüfen. " + issues[0].text; return; }
+    if (next.deleteAt && next.date && next.deleteAt.slice(0, 10) < next.date) {
+      status.textContent = "Hinweis: Die Bewerbung endet vor dem Veranstaltungstag. Danach erscheint wieder die allgemeine Einladung.";
+      return;
+    }
+    const now = new Date();
+    const local = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}-${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    status.textContent = next.publishAt && local < next.publishAt ? "Nächste Ausgabe ist noch nicht veröffentlicht. Die allgemeine Einladung wird angezeigt." :
+      next.deleteAt && local >= next.deleteAt ? "Anzeigezeitraum beendet. Die allgemeine Einladung wird angezeigt." :
+      "Nächste Ausgabe wird beim Laden der Webseite angezeigt und ersetzt die allgemeine Einladung (lokale Gerätezeit).";
+  };
+  root.append(contactPreview, status);
+  const update = () => { updateStatus(); refresh(); };
+  root.addEventListener("input", update);
+  root.addEventListener("change", update);
+  update();
   return root;
 }
 createNarrengipfelEditor.nextId = 0;
@@ -2720,7 +3313,10 @@ createNarrengipfelEditor.nextId = 0;
 function readEntry(entryEl) {
   const editor = entryEl.querySelector?.("[data-narrengipfel-editor]");
   if (editor?.readValue) return editor.readValue();
-  const data = {};
+  const data = { ...(entryEl.originalData || {}) };
+  for (const field of specs[typeSelect.value]?.fields || []) delete data[field.name];
+  if (typeSelect.value === "gallery") { delete data.image; delete data.video; }
+  if (typeSelect.value === "royals" && entryEl.originalData?.image && !entryEl.originalData.image.src) data.image = entryEl.originalData.image;
 
   entryEl.querySelectorAll("input[data-field], textarea[data-field], select[data-field]").forEach((input) => {
     if (input.dataset.subField || input.dataset.formatInactive === "true") return;
@@ -2731,15 +3327,18 @@ function readEntry(entryEl) {
     if (type === "image") {
       const value = input.value.trim();
       if (!value) return;
+      const mediaName = input.dataset.mediaType || name;
+      const originalSrc = getImageSrc(entryEl.originalData?.[mediaName]);
       const src = input.dataset.filenameOnly === "true"
-        ? `${input.dataset.pathPrefix || ""}${getFilenameOnly(value)}`
+        ? (originalSrc && getFilenameOnly(originalSrc) === value ? originalSrc : `${input.dataset.pathPrefix || ""}${getFilenameOnly(value)}`)
         : value;
       const wrapper = input.closest(".form-field");
       const ki = Boolean(wrapper?.querySelector('[data-image-meta="ki"]')?.checked);
       const teilweiseKi = Boolean(wrapper?.querySelector('[data-image-meta="teilweiseKi"]')?.checked);
       const theme = wrapper?.querySelector('[data-image-meta="theme"]')?.value || "";
-      const mediaName = input.dataset.mediaType || name;
-      data[mediaName] = { src, ki, teilweiseKi, ...(theme ? { theme } : {}) };
+      data[mediaName] = { ...(typeof entryEl.originalData?.[mediaName] === "object" ? entryEl.originalData[mediaName] : {}), src, ki, teilweiseKi };
+      delete data[mediaName].theme;
+      if (theme) data[mediaName].theme = theme;
       const poster = input.dataset.videoPoster?.trim();
       if (mediaName === "video" && poster) data.video.poster = poster;
       return;
@@ -2750,7 +3349,8 @@ function readEntry(entryEl) {
       return;
     }
     if (type === "textReference") {
-      if (input.value.trim()) data[name] = input.value.trim();
+      if (input.value === "__no_text__") data[name] = null;
+      else if (input.value.trim()) data[name] = input.value.trim();
       return;
     }
 
@@ -2835,7 +3435,9 @@ function readEntry(entryEl) {
     const items = [];
 
     block.querySelectorAll(".list-item").forEach((item) => {
-      const row = {};
+      const row = { ...(item.originalData || {}) };
+      item.querySelectorAll("[data-sub-field]").forEach(input => { delete row[input.dataset.subField]; });
+      if (fieldName === "links") delete row.type;
       item.querySelectorAll("[data-sub-field]").forEach((subInput) => {
         const val = subInput.value.trim();
         if (!val) return;
@@ -2856,7 +3458,7 @@ function readEntry(entryEl) {
           const mailtoLink = buildMailtoLink(emailInput?.value || "", subjectInput?.value || "");
           if (mailtoLink) row.url = mailtoLink;
         }
-        if (selectedType === "more") {
+        {
           const customLabel = String(customLabelInput?.value || "").trim();
           if (customLabel) row.label = customLabel;
         }
@@ -2880,7 +3482,7 @@ function readEntry(entryEl) {
   });
 
   if (typeSelect.value === "news") {
-    data.large = Boolean(data.image);
+    if (data.image) data.large = true;
   }
 
   return data;
@@ -2890,15 +3492,14 @@ function parseDateWindow(value) {
   if (!windowRegex.test(value)) return null;
   const [year, month, day, hm] = value.split("-");
   const [hour, minute] = hm.split(":");
-  return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute)));
+  const result = new Date(Date.UTC(+year, +month - 1, +day, +hour, +minute));
+  return result.getUTCFullYear() === +year && result.getUTCMonth() === +month - 1 && result.getUTCDate() === +day && result.getUTCHours() === +hour && result.getUTCMinutes() === +minute ? result : null;
 }
 
 function calculateNewsDeleteAt(entry) {
   if (!entry || typeof entry !== "object") return null;
 
-  const publishDate = entry.publishAt ? parseDateWindow(entry.publishAt) : null;
-  const fallbackDate = entry.date ? parseDate(entry.date) : null;
-  const baseDate = publishDate || fallbackDate;
+  const baseDate = entry.date ? parseDate(entry.date) : null;
   if (!baseDate) return null;
 
   const targetDate = new Date(baseDate.getTime());
@@ -2965,6 +3566,11 @@ function syncEntryExpiredState(entryEl) {
 }
 
 function markFieldError(element) {
+  let parent = element.parentElement;
+  while (parent) {
+    if (parent.tagName === "DETAILS" && parent.classList.contains("narrengipfel-section")) parent.open = true;
+    parent = parent.parentElement;
+  }
   const wrapper = element.closest(".form-field") || element;
   wrapper.classList.add("has-error");
 }
@@ -2983,10 +3589,12 @@ function validate(entries, typeKey) {
   }
   entries.forEach((entry, idx) => {
     const entryEl = entriesEl.querySelectorAll(".entry")[idx];
-    if (typeKey === "narrengipfel" && entryEl.querySelector("[data-narrengipfel-editor]")) {
-      for (const name of ["title", "email"]) {
-        if (!entry[name]?.trim()) errors.push({ text: `${name}: Bitte ausfüllen.`, element: entryEl.querySelector(`[data-narrengipfel-path="${name}"]`) });
+    if (typeKey === "narrengipfel") {
+      for (const issue of validateNarrengipfel(entry)) {
+        errors.push({ text: `${issue.path || "Narrengipfel"}: ${issue.text}`,
+          element: entryEl?.querySelector(`[data-narrengipfel-path="${issue.path}"]`) || entryEl });
       }
+      return;
     }
 
     spec.fields.forEach((field) => {
@@ -3021,15 +3629,11 @@ function validate(entries, typeKey) {
             const urlValue = itemEl.querySelector('[data-sub-field="url"]')?.value.trim();
             const emailValue = itemEl.querySelector("[data-link-email]")?.value.trim();
 
-            if (!typeValue) {
-              const typeInput = itemEl.querySelector('[data-sub-field="label"]');
-              errors.push({ text: `Eintrag ${idx + 1}, links ${itemIdx + 1}: 'Typ' fehlt.`, element: typeInput });
-            }
             if (selectedType === "mail" && !emailValue) {
               const emailInput = itemEl.querySelector("[data-link-email]");
               errors.push({ text: `Eintrag ${idx + 1}, links ${itemIdx + 1}: 'Mailadresse' fehlt.`, element: emailInput });
             }
-            if (typeValue && selectedType !== "mail" && !urlValue) {
+            if (selectedType !== "mail" && !urlValue) {
               const urlInput = itemEl.querySelector('[data-sub-field="url"]');
               errors.push({ text: `Eintrag ${idx + 1}, links ${itemIdx + 1}: 'url' fehlt.`, element: urlInput });
             }
@@ -3061,17 +3665,17 @@ function validate(entries, typeKey) {
       }
     });
 
-    if (entry.date && !dateRegex.test(entry.date)) {
+    if (entry.date && !parseDate(entry.date)) {
       const input = entryEl.querySelector('[data-field="date"]');
       errors.push({ text: `Eintrag ${idx + 1}: date hat nicht das Format TT.MM.JJJJ.`, element: input });
     }
 
-    if (entry.publishAt && !windowRegex.test(entry.publishAt)) {
+    if (entry.publishAt && !parseDateWindow(entry.publishAt)) {
       const input = entryEl.querySelector('[data-field="publishAt"]');
       errors.push({ text: `Eintrag ${idx + 1}: publishAt hat nicht das Format JJJJ-MM-TT-HH:mm.`, element: input });
     }
 
-    if (entry.deleteAt && !windowRegex.test(entry.deleteAt)) {
+    if (entry.deleteAt && !parseDateWindow(entry.deleteAt)) {
       const input = entryEl.querySelector('[data-field="deleteAt"]');
       errors.push({ text: `Eintrag ${idx + 1}: deleteAt hat nicht das Format JJJJ-MM-TT-HH:mm.`, element: input });
     }
@@ -3090,7 +3694,7 @@ function validate(entries, typeKey) {
       if (typeKey !== "royals" && (typeof media.src !== "string" || !media.src.trim())) {
         errors.push({ text: `Eintrag ${idx + 1}: ${mediaName}.src ist erforderlich.`, element: imageInput });
       }
-      if (typeof media.ki !== "boolean" || typeof media.teilweiseKi !== "boolean") {
+      if ((media.ki !== undefined && typeof media.ki !== "boolean") || (media.teilweiseKi !== undefined && typeof media.teilweiseKi !== "boolean")) {
         errors.push({ text: `Eintrag ${idx + 1}: ${mediaName}.ki und ${mediaName}.teilweiseKi müssen Boolean-Werte sein.`, element: imageInput });
       }
       if (media.ki && media.teilweiseKi) {
@@ -3125,11 +3729,6 @@ function validate(entries, typeKey) {
 
     if (typeKey === "gallery") {
       const element = entryEl.querySelector('[data-field="image"]');
-      if (getActiveGalleryName() === "home-gallery" &&
-          (!entry.textId || galleryTextsBranch !== getSourceBranch() || !galleryTexts.some(text => text.id === entry.textId))) {
-        errors.push({ text: `Eintrag ${idx + 1}: Bitte eine verfügbare Text-ID auswählen.`,
-          element: entryEl.querySelector('[data-field="textId"]') });
-      }
       if (entry.video && getActiveGalleryName() !== "home-gallery") {
         errors.push({ text: `Eintrag ${idx + 1}: Videos sind nur in der Headergalerie home-gallery erlaubt.`, element });
       }
@@ -3159,6 +3758,11 @@ function renderValidation(errors) {
     li.className = "ok";
     li.textContent = "✔ Keine Fehler gefunden. JSON wurde erstellt.";
     validationList.append(li);
+    if (typeSelect.value === "news") {
+      const hint = document.createElement("li");
+      hint.textContent = "Hinweis: publishAt ist für News nicht empfohlen. Automatisches deleteAt liegt 365 Tage nach date.";
+      validationList.append(hint);
+    }
     return;
   }
 
@@ -3241,6 +3845,7 @@ function addEntry(defaults = {}, { expand = true, insert = "auto", scrollToEntry
 
   const entry = document.createElement("article");
   entry.className = "entry";
+  entry.originalData = structuredClone(defaults);
   entry.draggable = true;
 
   const header = document.createElement("div");
@@ -3529,18 +4134,25 @@ async function loadGalleryTexts() {
 
 function populateGalleryTextSelect(select, value) {
   select.replaceChildren();
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = "Bitte Text-ID auswählen";
-  placeholder.disabled = true;
-  select.append(placeholder);
+  for (const [key, label] of [["", "Standardtext (welcome)"], ["__no_text__", "Kein Text"]]) {
+    const option = document.createElement("option");
+    option.value = key;
+    option.textContent = label;
+    select.append(option);
+  }
   for (const text of galleryTexts) {
     const option = document.createElement("option");
     option.value = text.id;
     option.textContent = text.id;
     select.append(option);
   }
-  select.value = galleryTexts.some(text => text.id === value) ? value : "";
+  if (typeof value === "string" && value && !galleryTexts.some(text => text.id === value)) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = `${value} (unbekannt; Standardtext wird angezeigt)`;
+    select.append(option);
+  }
+  select.value = value === null ? "__no_text__" : (value || "");
 }
 
 function getHomeGalleryTextFields(format) {
@@ -3601,8 +4213,11 @@ function normalizeGalleryCountdown(value) {
 }
 
 function getGalleryTextPreview(id, texts, now = Date.now()) {
-  const original = texts.find(text => text.id === id);
-  if (!original) return [];
+  if (id === null || id === "__no_text__") return [];
+  const original = texts.find(text => text.id === id) || texts.find(text => text.id === "welcome") || {
+    format: "headline-subline", headline: "Herzlich willkommen beim Sandersdorfer Karnevalsverein e.V.",
+    subline: "Tradition, Gemeinschaft und Stimmung – seit 1979 mitten in Sandersdorf."
+  };
   let text = original;
   const visited = new Set();
   const formats = {
@@ -4436,10 +5051,21 @@ async function commitGeneratedJson() {
       ...pendingGalleryScaffoldFiles
     ];
 
+    if (typeSelect.value === "narrengipfel") {
+      const rendererPath = 'src/js/elements/narrengipfel.js';
+      const rendererFile = await githubApiRequest(
+        `https://api.github.com/repos/${owner}/${repo}/contents/${rendererPath}?ref=${encodeURIComponent(headSha)}`,
+        { token: commitInput.token }
+      );
+      if (rendererFile.encoding !== 'base64' || !rendererFile.content) throw new Error('Der Narrengipfel-Renderer konnte nicht gelesen werden.');
+      const renderer = new TextDecoder().decode(Uint8Array.from(atob(rendererFile.content.replace(/\s/g, '')), char => char.charCodeAt(0)));
+      const upgraded = upgradeNarrengipfelImageSource(upgradeNarrengipfelContactSource(renderer));
+      if (upgraded !== renderer) filesForCommit.push({ path: rendererPath, contentBase64: toBase64Utf8(upgraded) });
+    }
+
     if (typeSelect.value === "gallery") {
       const galleryFilePaths = new Set(
-        parsedJson
-          .flatMap((entry) => [entry?.image?.src, entry?.video?.src, entry?.video?.poster].filter((src) => typeof src === "string"))
+        parsedJson.flatMap((entry) => [entry?.image?.src, entry?.video?.src, entry?.video?.poster].filter((src) => typeof src === "string"))
           .filter(Boolean)
           .map((src) => src.replace(/^\.\//, ""))
       );
@@ -4492,8 +5118,8 @@ async function commitGeneratedJson() {
 
     if (isEntryImageType()) {
       const entryImagePaths = new Set(
-        parsedJson
-          .flatMap((entry) => [entry?.image?.src, entry?.video?.src, entry?.video?.poster].filter((src) => typeof src === "string"))
+        (typeSelect.value === "narrengipfel" ? getNarrengipfelImagePaths(parsedJson) : parsedJson
+          .flatMap((entry) => [entry?.image?.src, entry?.video?.src, entry?.video?.poster].filter((src) => typeof src === "string")))
           .filter(Boolean)
           .filter((value) => !isExternalImagePath(value))
           .map((src) => src.replace(/^\.\//, ""))

@@ -1,0 +1,27 @@
+.preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem 1.5rem;
+  padding: .65rem 1rem;
+  background: #e9f2ff;
+  color: #0f2f5f;
+  border-bottom: 1px solid #a8c7f5;
+  font: 14px/1.5 Arial, sans-serif;
+}
+.preview-toolbar a { text-decoration: underline; }
+.preview-toolbar button {
+  padding: .4rem .8rem;
+  border: 1px solid #a8c7f5;
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  cursor: pointer;
+}
+#preview-status { flex: 1 1 320px; }
+html, body { margin: 0; height: 100%; font-family: Arial, sans-serif; }
+body { display: flex; flex-direction: column; }
+.preview-toolbar { flex: 0 0 auto; }
+#preview-website { display: block; border: 0; width: 100%; flex: 1 1 auto; min-height: 0; background: #f4f8ff; }
+#preview-website[hidden] { display: none; }
