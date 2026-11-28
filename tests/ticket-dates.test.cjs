@@ -2,79 +2,129 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const context = vm.createContext({});
+const source = fs.readFileSync(`${__dirname}/../app.js`, 'utf8');
+const context = vm.createContext({ isManagedFileType: () => false });
 vm.runInContext(fs.readFileSync(`${__dirname}/../ticket-dates.js`, 'utf8'), context);
-const data = () => ({
-  visibleFrom: '2026-09-04T00:00:00',
-  visibleUntil: '2026-11-24T00:00:00',
-  preOrder: '2026-09-23T18:00', sale: '2026-10-15T20:00',
-  pickups: [{ start: '2026-10-14T15:00', end: '20:00' }, { start: '2026-10-15T15:00', end: '20:00' }],
-  location: 'Alle Termine finden im Sportis Sandersdorf statt.'
+vm.runInContext(source.slice(0, source.indexOf('const typeSelect =')), context);
+for (const name of ['readEntry', 'validate', 'getDataPath', 'fromTimeInputValue']) {
+  const start = source.indexOf(`function ${name}(`);
+  vm.runInContext(source.slice(start, source.indexOf('\nfunction ', start + 1)), context);
+}
+
+const pickerStart = source.indexOf('const pendingDownloadLists');
+vm.runInContext(source.slice(pickerStart, source.indexOf('function readEntry(', pickerStart)), context);
+
+function ticketDates() {
+  return {
+    publishAt: '2026-09-04T00:00:00+02:00',
+    deleteAt: '2026-11-24T00:00:00+01:00',
+    steps: [
+      { title: 'Vorbestellung', dates: [{ datetime: '2026-09-23T18:00', label: '23.09.2026 ab 18 Uhr' }] },
+      { title: 'Abholung', dates: [
+        { datetime: '2026-10-14T15:00', label: '14.10.2026 von 15 bis 20 Uhr' },
+        { datetime: '2026-10-15T15:00', label: '15.10.2026 von 15 bis 20 Uhr' }
+      ] }
+    ],
+    location: 'Sportis Sandersdorf'
+  };
+}
+
+function list(name, rows) {
+  return { dataset: { field: name }, listContainer: { children: rows } };
+}
+function row(fields, nested = [], originalData = {}) {
+  return {
+    originalData,
+    querySelectorAll: selector => selector === ':scope > .list-block'
+      ? nested
+      : Object.entries(fields).map(([subField, value]) => ({ dataset: { subField }, value }))
+  };
+}
+function entry(inputs, lists = []) {
+  return {
+    querySelector: () => null,
+    querySelectorAll: selector => selector.startsWith('input')
+      ? Object.entries(inputs).map(([field, input]) => ({ ...input, dataset: { field, fieldType: input.type } }))
+      : lists
+  };
+}
+
+test('serializes the shared JSON with ordered steps, multiple dates, and original timezone offsets', () => {
+  const expected = ticketDates();
+  expected.steps[1].dates[0].custom = 'retained';
+  context.typeSelect = { value: 'ticket-dates' };
+  const { steps, ...timestampsAndLocation } = expected;
+  const form = entry(Object.fromEntries(Object.entries(timestampsAndLocation).map(([key, value]) => [key, { value }])),
+    [list('steps', steps.map(step => row({ title: step.title }, [
+      list('dates', step.dates.map(({ datetime, label, ...original }) => row({ datetime, label }, [], original)))
+    ])))]);
+  context.entriesEl = { querySelectorAll: () => [form] };
+  const output = context.readEntry(form);
+  assert.deepEqual(JSON.parse(JSON.stringify(output)), expected);
+  assert.equal(context.validate([output], 'ticket-dates').length, 0);
+  assert.equal(context.getDataPath(), 'src/data/ticket-dates.json');
 });
-test('exports matching datetime and visible dates with hidden and both timezone offsets', () => {
-  const html = context.renderTicketDatesBlock(data());
-  assert.equal(context.validateTicketDates(data()).length, 0);
-  assert.match(html, /data-publish-at="2026-09-04T00:00:00\+02:00"/);
-  assert.match(html, /data-delete-at="2026-11-24T00:00:00\+01:00" hidden/);
-  assert.match(html, /datetime="2026-09-23T18:00">23.09.2026 ab 18:00 Uhr/);
-  assert.match(html, /datetime="2026-10-14T15:00">14.10.2026 von 15:00 bis 20:00 Uhr/);
-  const changed = data();
-  changed.pickups.push({ start: '2026-10-16T16:00', end: '19:30' });
-  changed.location = '<img src=x onerror=alert(1)>';
-  assert.match(context.renderTicketDatesBlock(changed), /16.10.2026 von 16:00 bis 19:30 Uhr/);
-  assert.match(context.renderTicketDatesBlock(changed), /&lt;img/);
-});
-test('updates only the identified section, including when nested in another section', () => {
-  const prefix = '<!DOCTYPE html>\r\n<section class="faq-page"><h1>Kartenverkauf</h1>\r\n';
-  const suffix = '\r\n<div data-faq-source="../../src/data/faqs/kartenverkauf.json">FAQ</div></section><footer>Fußzeile</footer>';
-  const old = '<section class="other ticket-dates" hidden><section>nested</section></section>';
-  const updated = context.updateTicketDatesHtml(prefix + old + suffix, data());
-  assert.ok(updated.startsWith(prefix));
-  assert.ok(updated.endsWith(suffix));
-  const target = '<header>Neuer Header im Ziel-Branch</header>' + old + '<footer>Neuer Footer</footer>';
-  const merged = context.mergeTicketDatesHtml(target, updated);
-  assert.ok(merged.startsWith('<header>Neuer Header im Ziel-Branch</header>'));
-  assert.ok(merged.endsWith('<footer>Neuer Footer</footer>'));
-  assert.ok(merged.includes('23.09.2026 ab 18:00 Uhr'));
-  assert.throws(() => context.findTicketDatesBlock('<section class="ticket-dates-list"></section>'));
-  assert.throws(() => context.findTicketDatesBlock(old + old));
-  assert.throws(() => context.findTicketDatesBlock('<section class="ticket-dates">'));
-});
-test('rejects impossible dates, reversed windows, invalid offsets and pickup end times', () => {
+
+test('rejects missing offsets, invalid dates, reversed windows and incomplete nested rows', () => {
   for (const patch of [
-    { visibleFrom: '2026-02-30T00:00:00' },
-    { visibleUntil: '2026-01-01T00:00:00' },
-    { preOrder: '2026-13-01T18:00' }, { sale: '' }, { pickups: [] }, { location: '' },
-    { pickups: [{ start: '2026-10-14T15:00', end: '14:00' }] },
-    { pickups: [{ start: '2026-10-14T15:00', end: '25:00' }] }
+    { publishAt: '2026-02-30T00:00:00+01:00' },
+    { publishAt: '2026-09-04T00:00:00' },
+    { publishAt: '2026-09-04T00:00:00+24:00' },
+    { publishAt: '2026-10-25T02:30:00+01:00', deleteAt: '2026-10-25T02:45:00+02:00' },
+    { steps: [] }, { steps: [null] }, { steps: [{ title: 'Abholung', dates: [] }] },
+    { steps: [{ title: 'Abholung', dates: [{ datetime: '2026-10-14T24:00', label: 'Abholung' }] }] },
+    { steps: [{ title: 'Abholung', dates: [{ datetime: '2026-10-14T15:00', label: '' }] }] }
   ]) {
-    assert.ok(context.validateTicketDates({ ...data(), ...patch }).length > 0, JSON.stringify(patch));
+    assert.ok(context.validateTicketDates({ ...ticketDates(), ...patch }).length > 0, JSON.stringify(patch));
   }
-  assert.equal(context.ticketBerlinTimestamp('2026-07-01T12:00:00'), '2026-07-01T12:00:00+02:00');
-  assert.equal(context.ticketBerlinTimestamp('2026-12-01T12:00:00'), '2026-12-01T12:00:00+01:00');
-  assert.equal(context.ticketBerlinTimestamp('2026-03-29T02:30:00'), null);
-  assert.equal(context.ticketBerlinTimestamp('2026-10-25T02:30:00'), '2026-10-25T02:30:00+02:00');
-  assert.equal(context.ticketBerlinLocal('2026-12-01T11:00:00Z'), '2026-12-01T12:00:00');
+  assert.equal(context.validateTicketDates({
+    ...ticketDates(), publishAt: '2026-10-25T02:30:00+02:00', deleteAt: '2026-10-25T02:15:00+01:00'
+  }).length, 0);
 });
-test('form serializes datetime-local seconds and pickup rows without changing formats', () => {
-  const source = fs.readFileSync(`${__dirname}/../app.js`, 'utf8');
-  const inputs = [
-    { dataset: { field: 'visibleFrom', fieldType: 'localDatetime' }, step: '1', value: '2026-09-04T00:00' },
-    { dataset: { field: 'sale', fieldType: 'localDatetime' }, step: '60', value: '2026-10-15T20:00' }
-  ];
-  const block = { dataset: { field: 'pickups', fieldType: 'list' }, querySelectorAll: () => [
-    { querySelectorAll: () => [
-      { dataset: { subField: 'start', fieldType: 'localDatetime' }, value: '2026-10-14T15:00' },
-      { dataset: { subField: 'end', fieldType: 'clock' }, value: '20:00' }
-    ] }
-  ] };
-  const entry = { querySelector: () => null, querySelectorAll: selector => selector.startsWith('input') ? inputs : [block] };
-  const ctx = vm.createContext({ typeSelect: { value: 'ticket-dates' }, specs: {}, isManagedFileType: () => false });
-  const start = source.indexOf('function readEntry(');
-  vm.runInContext(source.slice(start, source.indexOf('\nfunction ', start + 1)), ctx);
-  const result = ctx.readEntry(entry);
-  assert.equal(result.visibleFrom, '2026-09-04T00:00:00');
-  assert.equal(result.sale, '2026-10-15T20:00');
-  assert.equal(result.pickups[0].start, '2026-10-14T15:00');
-  assert.equal(result.pickups[0].end, '20:00');
+
+test('event download checkboxes preserve imported order and append newly checked downloads', async () => {
+  const makeElement = () => ({
+    children: [], dataset: {}, listeners: {},
+    append(...children) { this.children.push(...children); },
+    replaceChildren(...children) { this.children = children; },
+    addEventListener(type, callback) { this.listeners[type] = callback; },
+    setAttribute() {}
+  });
+  context.document = { createElement: makeElement };
+  context.getSourceBranch = () => 'test/downloads';
+  context.resetValidationUi = () => {};
+  let requests = 0;
+  context.fetch = async url => {
+    requests++;
+    assert.match(url, /test%2Fdownloads\/src\/data\/downloads\.json$/);
+    return { ok: true, json: async () => [
+      { id: 'muttizettel', title: 'Muttizettel' },
+      { id: 'anmeldung', title: 'Anmeldung' },
+      { title: 'Ohne ID' }
+    ] };
+  };
+  const group = context.createDownloadSelection({ label: 'Verknüpfte Downloads' }, ['anmeldung', 'old']);
+  await group.refreshOptions();
+  assert.equal(requests, 1);
+  const list = group.children[2];
+  assert.deepEqual(Array.from(list.children, label => label.children[1]), ['Muttizettel', 'Anmeldung', 'old (bereits verknüpft)']);
+  const [newDownload, existing, missing] = list.children.map(label => label.children[0]);
+  assert.deepEqual([newDownload.checked, existing.checked, missing.checked], [false, true, true]);
+  newDownload.checked = true;
+  newDownload.listeners.change();
+  context.typeSelect = { value: 'events' };
+  const form = entry({
+    ende: { type: 'time', value: '01:00' },
+    showTicketDates: { type: 'checkbox', checked: true }
+  });
+  form.originalData = { downloadIds: ['anmeldung', 'old'] };
+  form.querySelector = selector => selector === '[data-download-selection]' ? group : null;
+  assert.deepEqual(JSON.parse(JSON.stringify(context.readEntry(form))), {
+    ende: '01:00 Uhr', downloadIds: ['anmeldung', 'old', 'muttizettel'], showTicketDates: true
+  });
+  for (const checkbox of [newDownload, existing, missing]) {
+    checkbox.checked = false;
+    checkbox.listeners.change();
+  }
+  assert.equal(context.readEntry(form).downloadIds, undefined);
 });

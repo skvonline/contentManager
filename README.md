@@ -200,6 +200,7 @@ Veranstaltungen für den Event-Bereich auf der Startseite.
 | `date`        | `string` | Ja (fachlich) | Datum (`TT.MM.JJJJ`).                                                    |
 | `time`        | `string` | Empfohlen     | Uhrzeit (z. B. `19:11 Uhr`).                                             |
 | `einlass`     | `string` | Optional      | Einlasszeit.                                                             |
+| `ende`        | `string` | Optional      | Endzeit für den Kalenderexport, z. B. `01:00 Uhr`. Liegt die Uhrzeit vor dem offiziellen Beginn, ist der Folgetag gemeint. Ohne Angabe endet der Kalendertermin eine Stunde nach dem offiziellen Beginn. |
 | `preis`       | `string` | Optional      | Preisangabe.                                                             |
 | `location`    | `string` | Empfohlen     | Veranstaltungsort.                                                       |
 | `description` | `string` | Optional      | Zusatzbeschreibung.                                                      |
@@ -207,6 +208,9 @@ Veranstaltungen für den Event-Bereich auf der Startseite.
 | `publishAt`   | `string` | Empfohlen     | Start Sichtbarkeit (`JJJJ-MM-TT-HH:mm`).                                 |
 | `deleteAt`    | `string` | Ja (Fachlich) | Ende Sichtbarkeit (`JJJJ-MM-TT-HH:mm`). Tag der Veranstaltung 23:59 Uhr. |
 | `links`       | `array`  | Optional      | Links analog zu News.                                                    |
+| `downloadIds` | `string[]` | Optional | IDs aus `downloads.json` in der gewünschten Reihenfolge. Im ContentManager die gewünschten Downloads anhaken. Zur Auswahl stehen die Einträge mit eigener `id` aus dem Quell-Branch. |
+| `showTicketDates` | `boolean` | Optional | Bei `true` erscheinen die aktuellen Verkaufs- und Abholtermine während des gemeinsamen Anzeigezeitraums. |
+
 
 ### 3.3 Als ausverkauft markieren
 
@@ -344,7 +348,7 @@ Mitgliederliste des Elferrats.
     "name": "Stephan Brühl",
     "role": "Umzugsminister",
     "image": {
-      "src": "./src/img/verein/elferrat/stephan-bruehl.svg",
+      "src": "./src/img/verein/elferrat/stephan-bruehl.JPG",
       "ki": false,
       "teilweiseKi": false
     }
@@ -1008,88 +1012,24 @@ mit `./src/data/faqs/vorlage_faq.html` eine kopierbare Seitenvorlage bereit.
 
 ## Kartenverkauf-FAQ und zeitgesteuerte Termine
 
-Die Fragen und Antworten stehen in `faqs/kartenverkauf.json`. Der Block
-**Aktuelle Termine zum Kartenverkauf** wird dagegen direkt in
-[`faq/kartenverkauf/index.html`](../../faq/kartenverkauf/index.html) gepflegt.
-Seine Sichtbarkeit lässt sich über die Attribute der Section `.ticket-dates`
-zeitlich steuern. Vollständige Vorlage mit Beispielterminen (vor jeder
-Verkaufsrunde aktualisieren):
+Die Fragen und Antworten stehen in `faqs/kartenverkauf.json`. Die gemeinsamen
+Termine für das Kartenverkauf-FAQ und aktivierte Detailseiten stehen in
+[`ticket-dates.json`](ticket-dates.json). Vor jeder Verkaufsrunde dort anpassen:
 
-```html
-<section
-    class="ticket-dates"
-    aria-labelledby="ticket-dates-title"
-    data-publish-at="2026-09-04T00:00:00+02:00"
-    data-delete-at="2026-11-24T00:00:00+01:00"
-    hidden
->
-    <h2 id="ticket-dates-title">Aktuelle Termine zum Kartenverkauf</h2>
-    <div class="ticket-dates-list">
-        <article class="ticket-date">
-            <span class="ticket-date-step" aria-hidden="true">1</span>
-            <h3>Beginn der Kartenvorbestellung</h3>
-            <p data-todo="Datum und Uhrzeit aktualisieren">
-                <time datetime="2026-09-23T18:00">23.09.2026 ab 18 Uhr</time>
-            </p>
-        </article>
-        <article class="ticket-date">
-            <span class="ticket-date-step" aria-hidden="true">2</span>
-            <h3>Termine zur Abholung</h3>
-            <ul data-todo="Abholtermine aktualisieren; weitere Termine als Listeneintrag ergänzen">
-                <li>
-                    <time datetime="2026-10-14T15:00">14.10.2026 von 15 bis 20 Uhr</time>
-                </li>
-                <li>
-                    <time datetime="2026-10-15T15:00">15.10.2026 von 15 bis 20 Uhr</time>
-                </li>
-            </ul>
-        </article>
-        <article class="ticket-date">
-            <span class="ticket-date-step" aria-hidden="true">3</span>
-            <h3>Beginn des freien Verkaufs</h3>
-            <p data-todo="Datum und Uhrzeit aktualisieren">
-                <time datetime="2026-10-15T20:00">15.10.2026 ab 20 Uhr</time>
-            </p>
-        </article>
-    </div>
-    <p class="ticket-dates-location">Alle Termine finden im Sportis Sandersdorf statt.</p>
-</section>
-```
+- `publishAt` legt den ersten Zeitpunkt der Anzeige fest. Ab `deleteAt`
+  ist der Block ausgeblendet. Beide Werte sind ISO-Zeitstempel mit
+  Zeitzonenversatz, in Deutschland `+01:00` im Winter und `+02:00` im Sommer.
+- `steps` enthält die Verkaufsschritte in Anzeigereihenfolge. Jedes Element
+  in `dates` hat einen maschinenlesbaren Beginn in `datetime`
+  (`JJJJ-MM-TTTHH:MM`) und den vollständig sichtbaren Termintext in `label`.
+  Weitere Abholtermine als zusätzliche Einträge ergänzen.
+- `location` ist der Text zum Verkaufsort.
+- In `events.json` aktiviert `"showTicketDates": true` den Terminblock für
+  die jeweilige Veranstaltung.
 
-- `data-publish-at`: Ab diesem Zeitpunkt wird der gesamte Terminblock angezeigt.
-- `data-delete-at`: Ab diesem Zeitpunkt wird der Block ausgeblendet. Inhalte
-  werden dabei nicht gelöscht.
-- Beide Angaben müssen gültig sein; der Veröffentlichungszeitpunkt muss vor
-  dem Ausblendzeitpunkt liegen. Bei ungültigen Angaben bleibt der mit `hidden`
-  versehene Block ausgeblendet. Das Attribut `hidden` daher beibehalten.
-- Format: `JJJJ-MM-TTTHH:MM:SS±HH:MM`. Den Zeitzonenversatz für jeden Zeitpunkt
-  passend setzen: in Deutschland `+02:00` während der Sommerzeit und `+01:00`
-  während der Winterzeit. Ein Zeitraum kann beide Zeitzonenversätze enthalten,
-  wie im Beispiel oben.
-
-Im selben HTML-Block werden die Termine für Vorbestellung, Abholung und freien
-Verkauf sowie der Veranstaltungsort geändert. Bei jedem `<time>`-Element sowohl
-das `datetime`-Attribut als auch den sichtbaren Text aktualisieren; zusätzliche
-Abholtermine können als weitere `<li>`-Einträge ergänzt werden.
-
-Vor jeder Verkaufsrunde anpassen:
-
-1. Anzeigezeitraum: `data-publish-at` und `data-delete-at`, jeweils mit passendem
-   Zeitzonenversatz.
-2. Beginn der Kartenvorbestellung: Datum und Uhrzeit in `datetime` und im Text.
-3. Alle Abholtermine: Datum und Beginn in `datetime`, Datum sowie Beginn und Ende
-   im sichtbaren Text. Nicht mehr benötigte Termine entfernen.
-4. Beginn des freien Verkaufs: Datum und Uhrzeit in `datetime` und im Text.
-5. Ort: Den Text in `.ticket-dates-location` prüfen und bei Bedarf ändern.
-
-Die `data-todo`-Attribute sind nur Pflegehinweise. Sie steuern weder die Termine
-noch deren Anzeige. Änderungen werden in der HTML-Datei vorgenommen; die Vorlage
-in dieser README wird nicht von der Webseite geladen.
-
-Die Zeitsteuerung betrifft den gesamten Terminblock, nicht einzelne Termine
-oder die Fragen und Antworten aus der JSON. Sie wird beim Laden der Seite anhand
-der Uhrzeit des Besuchergeräts geprüft; eine bereits geöffnete Seite muss für
-einen Statuswechsel neu geladen werden.
+Das Anzeigezeitfenster wird beim Laden anhand der Uhrzeit des Besuchergeräts
+geprüft. Im ContentManager lässt sich die Datei unter **Kartenverkauf –
+Verkaufstermine** laden, bearbeiten und als JSON exportieren.
 
 ## Sandersdorfer Narrengipfel
 
@@ -1114,9 +1054,9 @@ mit dem JSON und der dynamischen Darstellung abgleichen. Auch diese README bei
 Bei einer neuen Ausgabe zusätzlich die statischen Metadaten und Rückfalltexte
 in beiden HTML-Dateien, den Termin in `events.json` und die Sitemap prüfen.
 
-Die FAQ-Antworten können zentrale Eckdaten mit `{{date}}`, `{{year}}`,
-`{{location}}`
-und `{{email}}` übernehmen. Das vorhandene FAQ-Skript löst diese beim Laden auf.
+Die FAQ-Antworten können zentrale Eckdaten mit `{{date}}` und `{{location}}`
+übernehmen. Das vorhandene FAQ-Skript löst diese beim Laden auf. E-Mail-Adresse
+und Jahreszahl werden direkt in den FAQ-Antworten gepflegt.
 
 ### Logo einsetzen
 
@@ -1124,7 +1064,7 @@ Das quadratische Bild unter `src/img/` ablegen und in `narrengipfel.json`
 `logo.src` (z. B. `/src/img/narrengipfel-logo.png`) und `logo.alt`
 (z. B. `Logo des Sandersdorfer Narrengipfels`) ändern. Das Bild wird ohne
 Beschnitt dargestellt. Aktuell wird
-`/src/img/gallerys/narrengipfel/narrengipfel-logo.png` verwendet.
+`/src/img/narrengipfel-logo.png` verwendet.
 Für die Ansicht ohne JavaScript auch das Bild in `narrengipfel/index.html` ändern.
 
 Ein ContentManager ist im vorliegenden Repository nicht enthalten. Die JSON-Dateien
@@ -1140,19 +1080,27 @@ Integration: `src/js/script.js`, `src/js/elements/init.js`,
 und `src/css/elements/narrengipfel.css`.
 Inhalte: `src/data/narrengipfel.json`, `src/data/faqs/narrengipfel.json`,
 `src/data/events.json`, `src/data/faq.json`,
-`src/img/gallerys/narrengipfel/narrengipfel-logo.png`.
+`../img/narrengipfel-logo.png`.
 Weitere Anpassungen: `src/js/elements/events.js`, `sitemap.xml`, diese Anleitung
 und `src/REGRESSION.md`.
 
 ### Bilder und Hochformatvideo
 
 Die Bildflächen werden in `narrengipfel.json` unter `media.hero`, `media.stage`
-und `media.gallery` gepflegt. Das Hero-Bild verwendet nur `src` und `alt`;
+und `media.gallery` gepflegt. Das Hero-Bild verwendet `src` und `alt`;
 eine Bildunterschrift wird dort nicht ausgegeben. Bühnen- und Galeriebilder
 verwenden zusätzlich `caption` als sichtbare Bildunterschrift.
 Zum Austausch die jeweils verwendeten Bildpfade und Texte ändern. Auf Wunsch
 werden im Entwurf keine Platzhalterhinweise angezeigt. Archivmaterial vor der
 Veröffentlichung durch die vorgesehenen Veranstaltungsaufnahmen ersetzen.
+
+Alle Bildobjekte (`logo`, `media.hero`, `media.stage` und `media.gallery`) unterstützen
+`ki`, `teilweiseKi` und `theme` nach denselben Regeln wie die übrigen Bilder:
+`ki: true` kennzeichnet vollständig, `teilweiseKi: true` teilweise KI-generierte
+Bilder. Nur eines der beiden Felder darf `true` sein; mit beiden auf `false`
+bleibt das Bild ohne Label. Für ein Label muss `theme` auf `"white"` oder
+`"black"` stehen. Bei Zitatbildern bleibt `logo` ein Bildpfad; die drei
+Kennzeichnungsfelder stehen direkt am jeweiligen Zitatobjekt.
 
 Das Video im Rückblick steht unter `review.video`: `provider`, `src` und `title`.
 Beim Instagram-Embed wird kein `caption`-Feld verwendet.
@@ -1346,79 +1294,3 @@ Bei leerer Liste oder Ladefehler bleibt der bisherige Veranstaltungslink erhalte
 Desktop: Untermenü per Hover oder Tastaturfokus. Mobil: per Antippen öffnen und
 schließen; lange Listen sind scrollbar. Die Liste wird beim Seitenaufruf neu geladen
 und anhand der vorhandenen Zeitsteuerung gefiltert.
-
-
-## Umsetzung im ContentManager
-
-Dieses Repository enthält den Editor für die oben beschriebenen Daten der SKV-Webseite.
-Die genannten Webseitenpfade beziehen sich auf das angebundene Webseiten-Repository.
-
-- Unter **Narrengipfel → Rückblick → Gastvereinszitate** lassen sich Zitate hinzufügen, entfernen und sortieren. **Darstellung** schaltet zwischen **Vereinsbild** und **Initialen und Vereinsfarben** um. Im Bildmodus wird nur die Bildauswahl angezeigt; Initialen, Farben und Rand werden nicht exportiert. Im Initialenmodus entfällt der Bildpfad. Beim Umschalten bleiben die Eingaben im Formular erhalten. Es können bis zu drei Vereinsfarben per Farbwähler gepflegt werden; in Browsern mit EyeDropper-Unterstützung gibt es zusätzlich eine Pipette. Importierte CSS-Farbnamen bleiben erhalten. Für Veröffentlichungen nur abgestimmte Zitate verwenden.
-- **Mailadresse** (`email`) und **Betreff (optional)** (`emailSubject`) ergeben gemeinsam den Kontaktlink. Der Betreff wird URL-kodiert; leer bedeutet einen Link ohne `?subject`. Die Vorschau zeigt den errechneten Link. Zeilenumbrüche im Betreff sind nicht erlaubt. Beim Narrengipfel-Commit wird der bisher fest kodierte Betreff in `src/js/elements/narrengipfel.js` bei Bedarf einmalig durch die Auswertung von `emailSubject` ersetzt, atomar mit JSON und Bildern. Ein bereits angepasster Renderer bleibt unverändert; eine unbekannte alte Struktur führt vor dem Commit zu einem Fehler. Bei reinem JSON-Download muss der Webseiten-Renderer `emailSubject` bereits unterstützen.
-- Alle Narrengipfel-Bilder lassen sich über die CM-übliche **🔁-Schaltfläche im Pfadfeld** intern, extern oder als neue Datei wählen beziehungsweise entfernen. Zielordner für das Veranstaltungslogo: `src/img`; für Einstiegsbild, Bühnenbild, Galerie und Gastvereinsbilder: `src/img/narrengipfel`. Bestehende importierte Bildpfade bleiben bis zum Austausch erhalten. Die CM-Bildvorschau lädt interne Dateien zuerst aus dem Ziel-Branch, dann aus dem Quell-Branch und zuletzt von der veröffentlichten Webseite; neue lokale Bilder haben Vorrang. Externe Adressen werden direkt angezeigt. Nach einem vollständigen Ladefehler erscheint ein Hinweis, und das KI-Label wird ausgeblendet. Neue Dateinamen werden im JSON URL-kodiert, im Repository mit dem tatsächlichen Dateinamen abgelegt. Nur aktive Bildreferenzen werden beim Commit hochgeladen; ersetzte Repository-Dateien werden nicht automatisch gelöscht.
-- Im CM gibt es keine zentrale Vorschau vollständiger Zitate. Direkt im jeweiligen Zitateintrag erscheint ausschließlich die runde Profilvorschau: Vereinsbild oder Initialen mit Hintergrundfarben und optionalem Rand. Sie aktualisiert sich auch bei noch leerem Zitattext. Im Bildmodus ersetzt sie eine zusätzliche rechteckige Bildvorschau; alle übrigen Bildfelder verwenden die normale CM-Bildvorschau.
-- Alle Narrengipfel-Bilder haben die Standardfelder **KI**, **Teilweise KI** und **Label-Farbe** (Schwarz/Weiß). Die beiden KI-Schalter schließen sich bei der Eingabe gegenseitig aus. Importierte widersprüchliche Kennzeichnungen sowie fehlende Label-Farben werden beim Export beanstandet. Die Felder `ki`, `teilweiseKi` und `theme` liegen bei Logo und Medien im jeweiligen Bildobjekt; für das Gastvereinsbild liegen sie im Zitatobjekt neben dem unverändert als Pfad gespeicherten `logo`. Im Initialenmodus werden die Bildkennzeichnungen nicht exportiert. Labels erscheinen links oben in der CM-Bild- beziehungsweise Profilvorschau und in der separaten Webseitenvorschau. Gekennzeichnete Bilder werden gegen Kontextmenü und Drag-and-drop geschützt. Die entsprechende Unterstützung im Webseiten-Renderer wird beim nächsten Narrengipfel-Commit gemeinsam mit den Daten ergänzt; neuere bereits vorhandene Labels werden nicht dupliziert.
-- Neue, noch nicht committete Bilder erscheinen bereits im Editor und in der geschützten Vorschau. Der Browser überträgt sie lokal zwischen CM und Vorschau-Tab; sie werden erst mit dem expliziten Commit in das Repository hochgeladen.
-- Das Hero-Bild hat keine Bildunterschrift. Die Videobeschreibung ist nur bei MP4 verfügbar; ein Wechsel zu Instagram entfernt sie aus dem Export. Beim Zurückwechseln im Formular bleibt der bisher eingegebene MP4-Text verfügbar. Der Editor lädt keine Instagram-Einbettung.
-- In der Headergalerie bedeutet **Standardtext (welcome)** ein fehlendes `textId`, **Kein Text** exportiert ausdrücklich `"textId": null`. Unbekannte IDs bleiben erhalten und werden als Hinweis im Auswahlfeld bezeichnet; die Vorschau zeigt den Standardtext.
-- Das automatische Löschdatum von News liegt 365 Tage nach `date` um 23:59 Uhr, unabhängig von `publishAt`. Manuell gesetzte Löschdaten bleiben bearbeitbar. Für Veranstaltungen wird der Veranstaltungstag um 23:59 Uhr verwendet.
-- Zusätzliche importierte Felder bleiben erhalten. Veraltete Narrengipfel-Felder `participationNote`, Zitat-`placeholder` und die Hero-Bildunterschrift werden beim Export entfernt.
-- Die statischen Rückfallansichten und Metadaten der öffentlichen Webseite müssen weiterhin im Webseiten-Repository abgeglichen werden.
-
-Lokale Prüfung: `node --test tests/*.test.cjs` und `node --check app.js`.
-
-### Vollständige Narrengipfel-Vorschau
-
-Nach Auswahl von **Narrengipfel** öffnet **Vorschau in neuem Tab öffnen** die
-vollständige Seite unter `/vorschau/` (bei einem CM in einem Unterverzeichnis
-entsprechend relativ dazu). Der Aufruf `/vorschau` wird vom statischen Webserver
-auf das Verzeichnis weitergeleitet. Die Vorschau nutzt denselben Passwortschutz
-wie der CM; ein neuer Tab kann eine erneute Anmeldung erfordern. Erst nach
-Anmeldung werden die CM-Inhalte dargestellt. Auch die bisherige Adresse
-`preview/index.html` führt auf die geschützte Vorschau.
-
-Aktuelle Formulareingaben werden nach einer kurzen Eingabepause über den
-Browserspeicher an die Vorschau übertragen, auch wenn sie noch nicht exportiert
-oder committet wurden. Der zuletzt übertragene Stand bleibt beim Neuladen erhalten.
-Beim Abmelden wird dieser Vorschau-Stand gelöscht. CM und Vorschau müssen auf
-demselben Ursprung geöffnet sein; Browserspeicher muss erlaubt sein. Unvollständige oder fehlerhafte
-Angaben stoppen die Live-Vorschau nicht. Leere Textfelder, Listen, Bilder und
-Videoangaben erhalten an ihrer Stelle Hinweise mit dem passenden CM-Bereich
-(z. B. „Im CM ausfüllen: Narrengipfel → Rückblick → Überschrift“). Diese
-Platzhalter werden ausschließlich für die Vorschau ergänzt; die Formulareingaben
-und der JSON-Export bleiben unverändert. Exportfehler werden weiterhin geprüft
-und als Anzahl in der Vorschauleiste angezeigt. Ein fehlendes oder ungültiges
-Veranstaltungsdatum wird als Feldhinweis statt als Datum dargestellt. Eine
-deaktivierte nächste Ausgabe bleibt deaktiviert; leere Zeitgrenzen bleiben offen. Ohne CM-Daten zeigt die Vorschau einen Hinweis statt Beispielinhalten.
-
-HTML, Header, Footer, CSS, JavaScript und Medien werden direkt aus dem
-GitHub-Repository `skvonline/skvonline.github.io` geladen. Maßgeblich ist der im CM
-gewählte **Quell-Branch** (bei älteren Vorschaudaten `main`). GitHub liefert zunächst
-den aktuellen Commit des Branches; sämtliche Webseitendateien werden dann aus
-exakt diesem Commit geladen. Die Vorschauleiste zeigt Branch und Commit-ID.
-Es gibt keine lokalen Kopien des Webseiten-Designs und keinen stillen Rückfall auf
-veraltete Dateien. Eine Internetverbindung ist erforderlich; Netzwerkfehler oder
-GitHub-Limits werden ausdrücklich angezeigt.
-
-Beim Öffnen, beim erneuten Fokussieren des Vorschau-Tabs und mit
-**Git-Stand aktualisieren** wird der Git-Stand neu geladen. Während der Bearbeitung
-werden neue CM-Inhalte mit dem zuletzt geladenen Git-Stand gerendert; ein Wechsel
-des Quell-Branches lädt auch das Design neu. Der JSON-Abruf für `narrengipfel.json`
-wird ausschließlich innerhalb der Vorschau durch die aktuellen CM-Eingaben ersetzt.
-Header-Meldungen und Veranstaltungsmenü laden ihre Daten aus demselben Commit.
-
-Der Originalcode läuft in einem isolierten iframe ohne Zugriff auf CM-Speicher,
-Passwortsitzung oder GitHub-Zugangsdaten. Nur die Vorschau-Daten und aktive neue Bilder werden übergeben.
-Die Darstellung passt sich der tatsächlichen Fensterbreite an. Links innerhalb
-der dargestellten Webseite navigieren nicht; Instagram-Embeds sind deaktiviert.
-Die bisherige Adresse `preview/index.html` ist nur noch eine Weiterleitung.
-Zum lokalen Aufruf den Editor über einen HTTP-Server öffnen, beispielsweise mit
-`python3 -m http.server 8000`.
-
-Beim Narrengipfel blockieren leere Listeneinträge (etwa `null` statt eines
-Gastvereinszitats) den Export. Die Kontaktadresse muss eine einzelne E-Mail-Adresse
-ohne `mailto:`, umgebende Leerzeichen oder URL-Parameter sein. Eine deaktivierte
-nächste Ausgabe lässt sich wieder aktivieren; fehlende Veranstaltungsangaben
-müssen anschließend ergänzt werden. Externe Logos in der Zitatvorschau werden
-verzögert geladen; ungültige Adressen oder Adressen mit Zugangsdaten werden
-nicht angefragt.

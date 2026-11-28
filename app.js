@@ -50,22 +50,26 @@ const linktreeIconOptions = [
 
 const specs = {
   "ticket-dates": {
-    filename: "kartenverkauf.html", path: "faq/kartenverkauf/index.html", htmlDocument: true,
-    documentObject: true, summaryKeys: ["preOrder", "location"],
+    filename: "ticket-dates.json",
+    documentObject: true,
+    summaryKeys: ["publishAt", "location"],
     fields: [
-      { name: "visibleFrom", label: "Terminblock anzeigen ab", type: "localDatetime", seconds: true, required: true,
-        help: "Beginn des Anzeigezeitraums für den gesamten Terminblock, in Berliner Zeit. Die Webseite prüft die Sichtbarkeit beim Laden." },
-      { name: "visibleUntil", label: "Terminblock ausblenden ab", type: "localDatetime", seconds: true, required: true,
-        help: "Ende des Anzeigezeitraums in Berliner Zeit. Inhalte bleiben gespeichert. Muss nach dem Anzeigebeginn liegen." },
-      { name: "preOrder", label: "Beginn der Kartenvorbestellung", type: "localDatetime", required: true },
-      { name: "pickups", label: "Abholtermine", type: "list", required: true, itemFields: [
-        { name: "start", label: "Datum und Beginn", type: "localDatetime", required: true },
-        { name: "end", label: "Ende am selben Tag", type: "clock", required: true }
+      { name: "publishAt", label: "Terminblock anzeigen ab", type: "text", required: true,
+        placeholder: "2026-11-23T00:00:00+01:00" },
+      { name: "deleteAt", label: "Terminblock ausblenden ab", type: "text", required: true,
+        placeholder: "2027-01-23T00:00:00+01:00" },
+      { name: "steps", label: "Verkaufsschritte", type: "list", required: true, itemFields: [
+        { name: "title", label: "Überschrift", type: "text", required: true },
+        { name: "dates", label: "Termine", type: "list", required: true, itemFields: [
+          { name: "datetime", label: "Datum und Beginn", type: "localDatetime", required: true },
+          { name: "label", label: "Sichtbarer Termintext", type: "text", required: true }
+        ] }
       ] },
-      { name: "sale", label: "Beginn des freien Verkaufs", type: "localDatetime", required: true },
-      { name: "location", label: "Ort (vollständiger Hinweistext)", type: "text", required: true,
-        help: "Beispiel: Alle Termine finden im Sportis Sandersdorf statt." }
-    ], template: {}
+      { name: "location", label: "Hinweis zum Verkaufsort", type: "text",
+        placeholder: "Alle Termine finden im Sportis Sandersdorf statt." }
+    ],
+    template: { steps: [{ title: "Beginn der Kartenvorbestellung", dates: [] },
+      { title: "Termine zur Abholung", dates: [] }, { title: "Beginn des freien Verkaufs", dates: [] }] }
   },
 
   narrengipfel: {
@@ -201,7 +205,7 @@ const specs = {
       "text": "Ihr möchtet mit eurem Verein dabei sein oder uns erst einmal kennenlernen? Schreibt uns – wir freuen uns auf euch."
     },
     "logo": {
-      "src": "/src/img/gallerys/narrengipfel/narrengipfel-logo.png",
+      "src": "/src/img/narrengipfel-logo.png",
       "alt": "Logo des Sandersdorfer Narrengipfels"
     },
     "media": {
@@ -280,6 +284,11 @@ const specs = {
       { name: "date", type: "date", required: true },
       { name: "time", type: "time" },
       { name: "einlass", type: "time" },
+      { name: "ende", label: "Ende für den Kalenderexport", type: "time",
+        help: "Eine Uhrzeit vor dem offiziellen Beginn gilt für den Folgetag. Ohne Endzeit dauert der Kalendertermin eine Stunde." },
+      { name: "showTicketDates", label: "Verkaufs- und Abholtermine anzeigen", type: "checkbox",
+        help: "Zeigt den gemeinsamen Terminblock innerhalb des Anzeigezeitraums aus ticket-dates.json." },
+      { name: "downloadIds", label: "Verknüpfte Downloads", type: "downloadSelection" },
       { name: "preis", type: "currency" },
       { name: "location", type: "text" },
       { name: "description", type: "textarea" },
@@ -383,6 +392,8 @@ const specs = {
     filename: "downloads.json",
     summaryKeys: ["title", "file"],
     fields: [
+      { name: "id", label: "Download-ID", type: "text",
+        help: "Eindeutige ID für die Zuordnung zu Veranstaltungen. Bei Downloads ohne Zuordnung optional." },
       { name: "title", type: "text", required: true },
       { name: "description", type: "textarea" },
       { name: "file", type: "text", required: true, filenameOnly: true, pathPrefix: "./src/downloads/" },
@@ -876,13 +887,8 @@ function toCurrencyInputValue(value) {
 }
 
 function updateTypeDependentUi() {
-  const isHtml = !!specs[typeSelect.value].htmlDocument;
-  document.querySelector("#ticketDatesHint").classList.toggle("hidden", !isHtml);
-  loadOnlineBtn.textContent = isHtml ? "FAQ-Seite laden" : "Online JSON laden";
-  copyBtn.textContent = isHtml ? "HTML kopieren" : "JSON kopieren";
-  downloadBtn.textContent = isHtml ? "HTML herunterladen" : "JSON herunterladen";
-  document.querySelector("#outputTitle").textContent = isHtml ? "Ergebnis HTML" : "Ergebnis JSON";
-  document.querySelector("#commitTitle").textContent = isHtml ? "FAQ-Seite zu GitHub committen" : "JSON zu GitHub committen";
+  document.querySelector("#ticketDatesHint").classList.toggle("hidden", typeSelect.value !== "ticket-dates");
+  loadOnlineBtn.textContent = "Online JSON laden";
   const isDynamicFileType = DYNAMIC_FILE_TYPES.has(typeSelect.value);
   galleryNameWrap.classList.toggle("hidden", !isDynamicFileType);
   const nameLabel = galleryNameWrap?.querySelector('label[for="galleryNameInput"]');
@@ -1869,10 +1875,9 @@ function createInput(field, value) {
     input = document.createElement("input");
     input.type = "checkbox";
     input.checked = toInputValue(normalizedValue, field.type);
-  } else if (field.type === "localDatetime" || field.type === "clock") {
+  } else if (field.type === "localDatetime") {
     input = document.createElement("input");
-    input.type = field.type === "clock" ? "time" : "datetime-local";
-    input.step = field.seconds ? "1" : "60";
+    input.type = "datetime-local";
     input.value = normalizedValue || "";
   } else if (field.type === "date") {
     input = document.createElement("input");
@@ -2074,6 +2079,10 @@ function addListItem(field, container, value = {}, onChange = () => {}) {
   let linkUrlLabel = null;
 
   definition.forEach((subField) => {
+    if (subField.type === "list") {
+      item.append(createListBlock(subField, normalizedValue[subField.name]));
+      return;
+    }
     const { wrapper, input } = createInput(subField, normalizedValue[subField.name]);
     input.dataset.subField = subField.name;
     input.dataset.required = String(!!subField.required);
@@ -2555,12 +2564,12 @@ function createListBlock(field, value = []) {
   const maxItems = Number.isFinite(field.maxItems) ? Math.max(0, Number(field.maxItems)) : Infinity;
 
   const updateAddButtonState = () => {
-    const currentCount = listContainer.querySelectorAll(".list-item").length;
+    const currentCount = listContainer.childElementCount;
     addBtn.hidden = currentCount >= maxItems;
   };
 
   addBtn.addEventListener("click", () => {
-    const currentCount = listContainer.querySelectorAll(".list-item").length;
+    const currentCount = listContainer.childElementCount;
     if (currentCount >= maxItems) return;
     setCollapsed(false);
     addListItem(field, listContainer, {}, updateAddButtonState);
@@ -2573,6 +2582,7 @@ function createListBlock(field, value = []) {
   if (listValues.length === 0 && field.required) addListItem(field, listContainer, {}, updateAddButtonState);
   updateAddButtonState();
 
+  block.listContainer = listContainer;
   block.dataset.field = field.name;
   block.dataset.fieldType = field.type;
   block.dataset.required = String(!!field.required);
@@ -2610,7 +2620,7 @@ const narrengipfelFieldInfo = {
   title: ["Überschrift", "Überschrift des jeweiligen Abschnitts auf der Narrengipfel-Seite."],
   motto: ["Motto", "Kurzer Leitsatz im Einstiegsbereich der Seite."],
   intro: ["Einleitung", "Einleitender Text unter dem Titel und Motto."],
-  email: ["Mailadresse", "Zentrale E-Mail-Adresse für die Kontaktbuttons und den FAQ-Platzhalter {{email}}."],
+  email: ["Mailadresse", "Zentrale E-Mail-Adresse für die Kontaktbuttons. Die Adresse in FAQ-Antworten wird direkt dort gepflegt."],
   emailSubject: ["Betreff (optional)", "Betreff der Kontakt-E-Mail. Leer lassen, um einen mailto-Link ohne Betreff zu verwenden."],
   idea: ["Die Idee", "Stellt das Konzept und die gemeinsamen Werte der Veranstaltung vor."],
   paragraphs: ["Textabsätze", "Jeder Eintrag wird als eigener Absatz dargestellt. Die Reihenfolge bleibt erhalten."],
@@ -2642,7 +2652,7 @@ const narrengipfelFieldInfo = {
   deleteAt: ["Ausblenden ab", "Lokale Gerätezeit der Besucher. Ab diesem Zeitpunkt verschwindet die Bewerbung. Leer bedeutet keine Endgrenze. Inhalte werden nicht gelöscht."],
   eyebrow: ["Kleine Überschrift", "Kurze Zeile über der nächsten Veranstaltung, beispielsweise „Das nächste Wiedersehen“."],
   edition: ["Veranstaltungsname", "Name einschließlich Nummer der nächsten Ausgabe, beispielsweise „2. Sandersdorfer Narrengipfel“."],
-  date: ["Veranstaltungsdatum", "Datum der nächsten Ausgabe. Wird auch für die FAQ-Platzhalter {{date}} und {{year}} verwendet."],
+  date: ["Veranstaltungsdatum", "Datum der nächsten Ausgabe. Wird auch für den FAQ-Platzhalter {{date}} verwendet. Jahreszahlen im FAQ werden direkt in den Antworten gepflegt."],
   location: ["Veranstaltungsort", "Ort der nächsten Ausgabe und Inhalt des FAQ-Platzhalters {{location}}."],
   detailsUrl: ["Link zu Veranstaltungsdetails", "Optional, beispielsweise /veranstaltungen/?2027-04-03-18.30. Leer lassen, um den Detail-Link auszublenden."]
 };
@@ -3167,6 +3177,23 @@ function createNarrengipfelEditor(value) {
               next = parsed.href;
             }
             if (next === undefined) return;
+            const previousPath = getNarrengipfelImagePaths({ logo: { src: readImageValue() } })[0];
+            const nextPath = getNarrengipfelImagePaths({ logo: { src: next } })[0];
+            if (previousPath && previousPath !== nextPath) {
+              const decision = await openGalleryReplacePolicyDialog();
+              if (!decision) return;
+              if (decision === "delete") {
+                pendingEntryImageRepoDeletes.add(previousPath);
+                detachedEntryImageUploads.delete(previousPath);
+              } else {
+                pendingEntryImageRepoDeletes.delete(previousPath);
+                if (selectedEntryImageFiles.has(previousPath)) detachedEntryImageUploads.add(previousPath);
+              }
+            }
+            if (nextPath) {
+              pendingEntryImageRepoDeletes.delete(nextPath);
+              detachedEntryImageUploads.delete(nextPath);
+            }
             setImageValue(next);
             sourceSignature = undefined;
             touch();
@@ -3310,11 +3337,95 @@ function createNarrengipfelEditor(value) {
 }
 createNarrengipfelEditor.nextId = 0;
 
+const pendingDownloadLists = new Map();
+
+function loadDownloadOptions(branch) {
+  if (!pendingDownloadLists.has(branch)) {
+    const url = `https://raw.githubusercontent.com/${CONFIG.GITHUB_OWNER}/${CONFIG.GITHUB_REPO}/${encodeURIComponent(branch)}/src/data/downloads.json`;
+    const request = fetch(url, { cache: "no-store" }).then(async response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const downloads = await response.json();
+      if (!Array.isArray(downloads)) throw new Error("Ungültige Downloadliste.");
+      const options = new Map();
+      for (const download of downloads) {
+        const id = download?.id;
+        if (typeof id === "string" && id.trim() && !options.has(id)) {
+          options.set(id, typeof download.title === "string" && download.title.trim() ? download.title.trim() : id);
+        }
+      }
+      return options;
+    }).finally(() => pendingDownloadLists.delete(branch));
+    pendingDownloadLists.set(branch, request);
+  }
+  return pendingDownloadLists.get(branch);
+}
+
+function createDownloadSelection(field, value) {
+  const selected = new Set(Array.isArray(value) ? value.filter(id => typeof id === "string" && id.trim()) : []);
+  const group = document.createElement("fieldset");
+  group.className = "download-selection";
+  group.dataset.downloadSelection = "";
+  group.readValue = () => [...selected];
+
+  const legend = document.createElement("legend");
+  legend.textContent = field.label;
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  const list = document.createElement("div");
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.textContent = "Downloadliste erneut laden";
+  group.append(legend, status, list, retry);
+
+  function renderOptions(options) {
+    const rows = [...options];
+    for (const id of selected) {
+      if (!options.has(id)) rows.push([id, `${id} (bereits verknüpft)`]);
+    }
+    list.replaceChildren(...rows.map(([id, title]) => {
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = selected.has(id);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) selected.add(id);
+        else selected.delete(id);
+        resetValidationUi();
+      });
+      label.append(checkbox, title);
+      return label;
+    }));
+  }
+
+  let requestNumber = 0;
+  group.refreshOptions = async () => {
+    const request = ++requestNumber;
+    retry.hidden = true;
+    status.textContent = "Downloadliste wird geladen …";
+    renderOptions(new Map());
+    try {
+      const options = await loadDownloadOptions(getSourceBranch());
+      if (request !== requestNumber) return;
+      renderOptions(options);
+      status.textContent = options.size ? "" : "Im Quell-Branch sind keine Downloads mit ID vorhanden.";
+    } catch {
+      if (request !== requestNumber) return;
+      status.textContent = "Downloadliste konnte nicht geladen werden.";
+      retry.hidden = false;
+    }
+  };
+  retry.addEventListener("click", group.refreshOptions);
+  group.refreshOptions();
+  return group;
+}
+
 function readEntry(entryEl) {
   const editor = entryEl.querySelector?.("[data-narrengipfel-editor]");
   if (editor?.readValue) return editor.readValue();
   const data = { ...(entryEl.originalData || {}) };
   for (const field of specs[typeSelect.value]?.fields || []) delete data[field.name];
+  const selectedDownloads = entryEl.querySelector?.("[data-download-selection]")?.readValue?.();
+  if (selectedDownloads?.length) data.downloadIds = selectedDownloads;
   if (typeSelect.value === "gallery") { delete data.image; delete data.video; }
   if (typeSelect.value === "royals" && entryEl.originalData?.image && !entryEl.originalData.image.src) data.image = entryEl.originalData.image;
 
@@ -3344,10 +3455,6 @@ function readEntry(entryEl) {
       return;
     }
 
-    if (type === "localDatetime" && input.value) {
-      data[name] = input.step === "1" && input.value.length === 16 ? `${input.value}:00` : input.value;
-      return;
-    }
     if (type === "textReference") {
       if (input.value === "__no_text__") data[name] = null;
       else if (input.value.trim()) data[name] = input.value.trim();
@@ -3429,16 +3536,15 @@ function readEntry(entryEl) {
     data[name] = value;
   });
 
-  entryEl.querySelectorAll(".list-block[data-field]").forEach((block) => {
+  const readList = (block) => {
     const fieldName = block.dataset.field;
-    const blockType = block.dataset.fieldType;
     const items = [];
 
-    block.querySelectorAll(".list-item").forEach((item) => {
+    for (const item of block.listContainer.children) {
       const row = { ...(item.originalData || {}) };
-      item.querySelectorAll("[data-sub-field]").forEach(input => { delete row[input.dataset.subField]; });
       if (fieldName === "links") delete row.type;
-      item.querySelectorAll("[data-sub-field]").forEach((subInput) => {
+      item.querySelectorAll(":scope > .form-field [data-sub-field]").forEach((subInput) => {
+        delete row[subInput.dataset.subField];
         const val = subInput.value.trim();
         if (!val) return;
         row[subInput.dataset.subField] = subInput.dataset.fieldType === "csv"
@@ -3464,11 +3570,20 @@ function readEntry(entryEl) {
         }
         if (selectedType) row.type = selectedType;
       }
-      if (Object.keys(row).length > 0) items.push(row);
-    });
+      for (const nested of item.querySelectorAll(":scope > .list-block")) {
+        row[nested.dataset.field] = readList(nested);
+      }
+      if (typeSelect.value === "ticket-dates" || Object.keys(row).length > 0) items.push(row);
+    }
+    return items;
+  };
+
+  entryEl.querySelectorAll(":scope > .entry-body > .list-block[data-field]").forEach((block) => {
+    const fieldName = block.dataset.field;
+    const items = readList(block);
 
     if (items.length > 0) data[fieldName] = items;
-    else if (blockType === "pairList" && block.dataset.required === "true") data[fieldName] = [];
+    else if (block.dataset.fieldType === "pairList" && block.dataset.required === "true") data[fieldName] = [];
 
     if (fieldName === "links" && Array.isArray(data[fieldName])) {
       data[fieldName] = data[fieldName].map((item) => {
@@ -3595,6 +3710,17 @@ function validate(entries, typeKey) {
           element: entryEl?.querySelector(`[data-narrengipfel-path="${issue.path}"]`) || entryEl });
       }
       return;
+    }
+
+    if (typeKey === "ticket-dates") {
+      for (const text of validateTicketDates(entry)) errors.push({ text, element: entryEl });
+      return;
+    }
+
+    if (typeKey === "downloads" && entry.id &&
+        entries.some((other, otherIndex) => otherIndex !== idx && other.id === entry.id)) {
+      errors.push({ text: `Eintrag ${idx + 1}: Download-IDs müssen eindeutig sein.`,
+        element: entryEl.querySelector('[data-field="id"]') });
     }
 
     spec.fields.forEach((field) => {
@@ -3944,13 +4070,20 @@ function addEntry(defaults = {}, { expand = true, insert = "auto", scrollToEntry
       : field;
 
     if (field.type === "autoDeleteAt") return;
+    if (field.type === "downloadSelection") {
+      body.append(createDownloadSelection(field, defaults[field.name]));
+      return;
+    }
     if (field.type === "list" || field.type === "pairList") {
       body.append(createListBlock(effectiveField, defaults[field.name]));
     } else {
       const defaultValue = typeKey === "gallery" && field.name === "image"
         ? (defaults.video?.src ? defaults.video : (defaults.image || defaults.src))
         : defaults[field.name];
-      const { wrapper, input } = createInput(effectiveField, defaultValue);
+      const inputField = typeKey === "special-faq" && getActiveGalleryName() === "narrengipfel" && field.name === "antwort"
+        ? { ...effectiveField, help: "Für Veranstaltungsdatum und Ort können {{date}} und {{location}} verwendet werden. E-Mail-Adresse und Jahreszahl direkt in die Antwort schreiben." }
+        : effectiveField;
+      const { wrapper, input } = createInput(inputField, defaultValue);
       if (typeKey === "gallery" && field.name === "image") {
         input.dataset.mediaType = defaults.video?.src ? "video" : "image";
         const mediaLabel = document.createElement("label");
@@ -4055,7 +4188,6 @@ function addEntry(defaults = {}, { expand = true, insert = "auto", scrollToEntry
 }
 
 function validateAndGenerate() {
-  if (specs[typeSelect.value].htmlDocument) return generateTicketDates();
   resetValidationUi();
   pruneUnusedSelectedGalleryFiles();
   pruneUnusedSelectedManagedFiles();
@@ -4623,6 +4755,9 @@ async function syncBranches() {
           ? CONFIG.DEFAULT_SOURCE_BRANCH
           : branchNames[0] || CONFIG.DEFAULT_SOURCE_BRANCH;
       sourceBranchSelect.value = nextSource;
+      if (nextSource !== previousSource) {
+        entriesEl.querySelectorAll("[data-download-selection]").forEach(group => group.refreshOptions());
+      }
     }
 
     if (branchesList) {
@@ -4668,9 +4803,6 @@ function getOutputJson() {
   const jsonText = outputEl.textContent.trim();
   if (!jsonText) return null;
 
-  if (specs[typeSelect.value].htmlDocument) {
-    return ticketDatesSource?.url === getFetchUrl() && jsonText.includes('class="ticket-dates"') ? [] : null;
-  }
   try {
     const parsed = JSON.parse(jsonText);
     if (specs[typeSelect.value].documentObject) {
@@ -5008,7 +5140,6 @@ async function commitGeneratedJson() {
   pruneUnusedSelectedManagedFiles();
   pruneUnusedSelectedEntryImageFiles();
   const parsedJson = getOutputJson();
-  const generatedHtml = specs[typeSelect.value].htmlDocument ? outputEl.textContent : null;
   if (!parsedJson) {
     setCommitStatus("Bitte zuerst erfolgreich validieren, damit eine gültige Ausgabe vorhanden ist.", "error");
     return;
@@ -5036,18 +5167,8 @@ async function commitGeneratedJson() {
   try {
     const headSha = await ensureBranchExists({ owner, repo, branch, token: commitInput.token, baseBranch: getSourceBranch() });
     setCommitStatus("Commit wird erstellt...");
-    let normalizedJson = JSON.stringify(parsedJson, null, 2);
-    if (generatedHtml !== null) {
-      const targetFile = await githubApiRequest(
-        `https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${encodeURIComponent(headSha)}`,
-        { token: commitInput.token }
-      );
-      if (targetFile.encoding !== "base64" || !targetFile.content) throw new Error("Die FAQ-Seite im Ziel-Branch konnte nicht gelesen werden.");
-      const targetHtml = new TextDecoder().decode(Uint8Array.from(atob(targetFile.content.replace(/\s/g, "")), char => char.charCodeAt(0)));
-      normalizedJson = mergeTicketDatesHtml(targetHtml, generatedHtml);
-    }
     const filesForCommit = [
-      { path, contentBase64: toBase64Utf8(generatedHtml !== null ? normalizedJson : `${normalizedJson}\n`) },
+      { path, contentBase64: toBase64Utf8(`${JSON.stringify(parsedJson, null, 2)}\n`) },
       ...pendingGalleryScaffoldFiles
     ];
 
@@ -5186,16 +5307,6 @@ async function loadOnlineJson() {
       const requestError = new Error(`HTTP ${response.status}`);
       requestError.status = response.status;
       throw requestError;
-    }
-    if (specs[requestedType].htmlDocument) {
-      const html = await response.text();
-      if (requestedType !== typeSelect.value || url !== getFetchUrl()) return;
-      const data = parseTicketDates(html);
-      ticketDatesSource = { html, url };
-      renderEntries(requestedType, [data]);
-      setOnlineJsonLoaded(true);
-      loadOnlineBtn.textContent = "FAQ-Seite geladen";
-      return;
     }
     const json = await response.json();
     if (specs[requestedType].documentObject) {
@@ -5436,6 +5547,7 @@ syncBranchesBtn?.addEventListener("click", syncBranches);
 confirmGalleryBtn.addEventListener("click", confirmGalleryName);
 
 sourceBranchSelect?.addEventListener("change", () => {
+  entriesEl.querySelectorAll("[data-download-selection]").forEach(group => group.refreshOptions());
   galleryTexts = [];
   galleryTextsBranch = "";
   entriesEl.querySelectorAll('[data-field="textId"]').forEach(select => populateGalleryTextSelect(select, select.value));
@@ -5480,14 +5592,14 @@ copyBtn.addEventListener("click", async () => {
   }
 
   setTimeout(() => {
-    copyBtn.textContent = specs[typeSelect.value].htmlDocument ? "HTML kopieren" : "JSON kopieren";
+    copyBtn.textContent = "JSON kopieren";
   }, 1500);
 });
 
 downloadBtn.addEventListener("click", () => {
   if (!outputEl.textContent.trim()) return;
 
-  const blob = new Blob([outputEl.textContent], { type: specs[typeSelect.value].htmlDocument ? "text/html;charset=utf-8" : "application/json;charset=utf-8" });
+  const blob = new Blob([outputEl.textContent], { type: "application/json;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
 
@@ -5513,7 +5625,6 @@ window.addEventListener("scroll", () => {
 });
 
 entriesEl.addEventListener("change", (event) => {
-  if (specs[typeSelect.value].htmlDocument) resetValidationUi();
   if (typeSelect.value === "home-gallery-texts") {
     refreshHomeGalleryTextForms();
     renumberAndRefreshSummaries();

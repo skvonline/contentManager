@@ -69,7 +69,7 @@ test('structured editor preserves data and exposes field explanations', async ()
   }
   const context = vm.createContext({ URL, Event, CSS: { supports: (key, value) => ["blue", "white", "red"].includes(value) }, document: { createElement: tag => new Element(tag) } });
   vm.runInContext(source.slice(0, source.indexOf('const typeSelect =')), context);
-  for (const name of ['toGalleryDateTimeInputValue', 'normalizeGalleryCountdown', 'parseGalleryCountdown', 'renderImageLabelPreview']) {
+  for (const name of ['getNarrengipfelImagePaths', 'toGalleryDateTimeInputValue', 'normalizeGalleryCountdown', 'parseGalleryCountdown', 'renderImageLabelPreview']) {
     const start = source.indexOf(`function ${name}(`);
     if (start < 0) continue;
     vm.runInContext(source.slice(start, source.indexOf('\nfunction ', start + 1)), context);
@@ -200,6 +200,10 @@ test('structured editor preserves data and exposes field explanations', async ()
   await pipette.listeners.click();
   assert.equal(quotesEditor.readValue().review.quotes[1].colors[0], '#aabbcc');
 
+  context.pendingEntryImageRepoDeletes = new Set();
+  context.detachedEntryImageUploads = new Set();
+  const decisions = [];
+  context.openGalleryReplacePolicyDialog = async () => { decisions.push(true); return 'delete'; };
   context.selectedEntryImageFiles = new Map();
   context.openGallerySourceDialog = async () => 'new';
   context.pickSingleLocalImage = async () => ({ name: 'neues bild.png', type: 'image/png' });
@@ -215,13 +219,17 @@ test('structured editor preserves data and exposes field explanations', async ()
   assert.equal(hero.parentElement.children[0].textContent, '/src/img/narrengipfel/');
   assert.ok(context.selectedEntryImageFiles.has('src/img/narrengipfel/neues bild.png'));
   assert.equal(hero.parentElement.parentElement.children.find(node => node.className === 'image-preview-wrap').children[0].src, 'blob:local-preview');
+  assert.equal(decisions.length, 1);
   context.openGallerySourceDialog = async () => 'external';
   context.window = { prompt: () => 'https://example.org/bild.png' };
   await choose.listeners.click();
+  assert.ok(context.pendingEntryImageRepoDeletes.has('src/img/narrengipfel/neues bild.png'));
+  assert.equal(decisions.length, 2);
   assert.equal(hero.parentElement.className, 'input-with-prefix has-suffix-action is-external-source');
   assert.equal(editor.readValue().media.hero.src, 'https://example.org/bild.png');
   context.openGallerySourceDialog = async () => 'none';
   await choose.listeners.click();
+  assert.equal(decisions.length, 2);
   assert.equal(editor.readValue().media.hero.src, '');
   assert.equal(hero.parentElement.className, 'input-with-prefix has-suffix-action');
   context.openGallerySourceDialog = async () => 'external';
