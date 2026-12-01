@@ -4552,7 +4552,7 @@ async function createSpecialFaq(faqName) {
   const repo = CONFIG.GITHUB_REPO;
   try {
     const sourceBranch = encodeURIComponent(getSourceBranch());
-    const templateUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${sourceBranch}/src/data/faqs/dummy.html`;
+    const templateUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${sourceBranch}/src/data/faqs/vorlage_faq.html`;
     const templateResponse = await fetch(templateUrl, { cache: "no-store" });
     if (!templateResponse.ok) throw new Error(`FAQ-Vorlage konnte nicht geladen werden (HTTP ${templateResponse.status}).`);
     const html = buildSpecialFaqHtml(await templateResponse.text(), values);
@@ -4591,6 +4591,7 @@ function buildGalleryCreateArtifacts(technicalName, readableName) {
 <html lang="de">
 <head>
     <meta charset="UTF-8"/>
+    <script src="/src/js/script.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>SKV | ${readableName}</title>
     <meta name="description" content="Bildergalerie des Sandersdorfer Karnevalsverein e.V."/>
@@ -4627,7 +4628,6 @@ function buildGalleryCreateArtifacts(technicalName, readableName) {
 </div>
 
 <script src="../../src/js/gallery-detail.js"></script>
-<script src="../../src/js/script.js"></script>
 </body>
 </html>
 `;
@@ -4853,7 +4853,7 @@ function fileToBase64(file) {
   });
 }
 
-async function githubApiRequest(url, { token, method = "GET", body } = {}) {
+async function githubApiRequest(url, { token, method = "GET", body, allowNotFound = false } = {}) {
   const response = await fetch(url, {
     method,
     headers: {
@@ -4863,6 +4863,8 @@ async function githubApiRequest(url, { token, method = "GET", body } = {}) {
     },
     ...(body ? { body: JSON.stringify(body) } : {})
   });
+
+  if (allowNotFound && response.status === 404) return null;
 
   if (!response.ok) {
     const errorText = await response.text();
@@ -5615,6 +5617,119 @@ downloadBtn.addEventListener("click", () => {
 
 commitBtn.addEventListener("click", commitGeneratedJson);
 
+function initWartungsmodusControls() {
+  const toggle = document.getElementById("wartungsmodusToggle");
+  const refresh = document.getElementById("wartungsmodusRefresh");
+  const status = document.getElementById("wartungsmodusStatus");
+  if (!toggle || !refresh || !status) return;
+
+  const owner = CONFIG.GITHUB_OWNER;
+  const repo = CONFIG.GITHUB_REPO;
+  const path = "src/data/wartungsmodus.json";
+  let enabled = null;
+  let busy = false;
+  let reloadTimer;
+
+  function showState(value, message) {
+    enabled = value;
+    toggle.textContent = value === null
+      ? "Wartungsmodus ändern"
+      : value ? "Wartungsmodus ausschalten" : "Wartungsmodus einschalten";
+    status.textContent = message;
+  }
+
+  async function readState(headSha, token) {
+    const file = await githubApiRequest(
+      `https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${encodeURIComponent(headSha)}`,
+      { token, allowNotFound: true }
+    );
+    if (!file) return false;
+    const value = JSON.parse(atob(file.content)).enabled;
+    if (typeof value !== "boolean") throw new Error("Der Wartungsstatus ist ungültig.");
+    return value;
+  }
+
+  async function run(action) {
+    if (busy) return;
+    busy = true;
+    const branch = getTargetBranch();
+    const baseBranch = getSourceBranch();
+    const selectionMatches = () => branch === getTargetBranch() && baseBranch === getSourceBranch();
+    toggle.disabled = true;
+    refresh.disabled = true;
+    try {
+      await action({ branch, baseBranch, selectionMatches });
+    } catch (error) {
+      if (selectionMatches()) {
+        showState(null, `Wartungsstatus konnte nicht verarbeitet werden. Bitte rufe den Status erneut ab. ${error.message}`);
+      }
+    } finally {
+      busy = false;
+      refresh.disabled = false;
+      if (selectionMatches()) toggle.disabled = enabled === null;
+      else loadStatus();
+    }
+  }
+
+  function showBranchState(branch, value, suffix = "") {
+    showState(value, `Stand auf ${branch}: ${value ? "eingeschaltet" : "ausgeschaltet"}.${suffix}`);
+  }
+
+  function loadStatus() {
+    clearTimeout(reloadTimer);
+    return run(async ({ branch, baseBranch, selectionMatches }) => {
+      showState(null, `Wartungsstatus für ${branch} wird geladen …`);
+      const headSha = await getBranchHeadSha({ owner, repo, branch });
+      const baseSha = headSha || await getBranchHeadSha({ owner, repo, branch: baseBranch });
+      if (!baseSha) throw new Error("Der Quell-Branch konnte nicht geladen werden.");
+      const current = await readState(baseSha);
+      if (!selectionMatches()) return;
+      if (headSha) showBranchState(branch, current);
+      else showState(current, `Ziel-Branch ${branch} wird beim Commit aus ${baseBranch} erstellt. Ausgangsstatus: ${current ? "eingeschaltet" : "ausgeschaltet"}.`);
+    });
+  }
+
+  function scheduleStatus() {
+    toggle.disabled = true;
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(loadStatus, 300);
+  }
+
+  targetBranchInput?.addEventListener("input", scheduleStatus);
+  targetBranchInput?.addEventListener("change", loadStatus);
+  sourceBranchSelect?.addEventListener("change", loadStatus);
+  refresh.addEventListener("click", loadStatus);
+  toggle.addEventListener("click", () => run(async ({ branch, baseBranch, selectionMatches }) => {
+    const next = !enabled;
+    const commitInput = await openCommitDialog(next ? "Wartungsmodus einschalten" : "Wartungsmodus ausschalten");
+    if (!commitInput || !selectionMatches()) return;
+
+    status.textContent = "Wartungsstatus wird gespeichert …";
+    const token = commitInput.token;
+    const headSha = await ensureBranchExists({ owner, repo, branch, token, baseBranch });
+    if (await readState(headSha, token) === next) {
+      if (selectionMatches()) showBranchState(branch, next);
+      return;
+    }
+
+    const changedAt = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Europe/Berlin",
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+    }).format(new Date()).replace(" ", "-");
+    await createSingleGitHubCommit({
+      owner, repo, branch,
+      token: commitInput.token,
+      message: commitInput.commitMessage,
+      headSha,
+      files: [{ path, contentBase64: toBase64Utf8(`${JSON.stringify({ enabled: next, changedAt }, null, 2)}\n`) }]
+    });
+    if (selectionMatches()) showBranchState(branch, next, " Die Änderung wird mit einem Deployment dieses Stands sichtbar.");
+  }));
+  loadStatus();
+}
+
+
 scrollTopBtn?.addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
@@ -5716,6 +5831,7 @@ if (sourceBranchSelect) {
   sourceBranchSelect.value = CONFIG.DEFAULT_SOURCE_BRANCH;
 }
 if (targetBranchInput) targetBranchInput.value = CONFIG.DEFAULT_TARGET_BRANCH;
+initWartungsmodusControls();
 updateCompareLink();
 updateCalendarLink();
 updateCommitBranchLabel();

@@ -54,6 +54,17 @@
         Pflege JSON-Inhalte und die Verkaufstermine der Kartenverkauf-FAQ.
       </p>
 
+      <section class="panel" aria-labelledby="wartungsmodusHeading">
+        <h2 id="wartungsmodusHeading">Wartungsmodus der Website</h2>
+        <p>Der Schalter speichert den Status auf dem ausgewählten Ziel-Branch. Für die Live-Website muss der neue Stand ins Website-Deployment gelangen.</p>
+        <p id="wartungsmodusStatus" class="commit-status" role="status">Status wird geladen …</p>
+        <div class="actions">
+          <button type="button" id="wartungsmodusToggle" disabled>Wartungsmodus ändern</button>
+          <button type="button" id="wartungsmodusRefresh" class="secondary-button">Status abrufen</button>
+          <a href="https://www.skvonline.de/?mode=debug" target="_blank" rel="noopener">Website im Debug-Modus öffnen</a>
+        </div>
+      </section>
+
       <section class="panel controls">
         <div class="grid-2">
           <div>
