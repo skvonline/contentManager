@@ -472,13 +472,16 @@ const specs = {
       { name: "id", type: "text", required: true },
       { name: "format", type: "select", options: [
         "headline-subline", "topline-headline", "topline-headline-subline",
-        "countdown-subline", "topline-countdown", "topline-countdown-subline"
+        "countdown-subline", "topline-countdown", "topline-countdown-subline", "ticket-schedule"
       ].map(value => ({ value, label: value })) },
       { name: "topline", type: "textarea" },
       { name: "headline", type: "textarea" },
       { name: "subline", type: "textarea" },
       { name: "countdown", type: "galleryDatetime", required: true },
-      { name: "text_id", type: "localTextReference", required: true }
+      { name: "text_id", type: "localTextReference", required: true },
+      { name: "buttonLabel", label: "Button-Text", type: "text" },
+      { name: "buttonUrl", label: "Button-Link", type: "text", placeholder: "/faq/kartenverkauf/ oder https://…" },
+      { name: "buttonExpiresAt", label: "Button sichtbar bis", type: "galleryDatetime" }
     ],
     template: { id: "welcome", format: "headline-subline",
       headline: "Herzlich willkommen beim Sandersdorfer Karnevalsverein e.V.",
@@ -3840,6 +3843,17 @@ function validate(entries, typeKey) {
       if (entries.some((other, otherIndex) => otherIndex !== idx && other.id === entry.id)) {
         report("id", "Text-IDs müssen eindeutig sein.");
       }
+      const buttonLabel = typeof entry.buttonLabel === "string" ? entry.buttonLabel.trim() : "";
+      const buttonUrl = typeof entry.buttonUrl === "string" ? entry.buttonUrl.trim() : "";
+      if (entry.buttonExpiresAt && !Number.isFinite(parseGalleryDateTime(entry.buttonExpiresAt))) {
+        report("buttonExpiresAt", "Bitte ein gültiges Ablaufdatum mit Uhrzeit angeben.");
+      }
+      if (buttonUrl && !buttonLabel) report("buttonLabel", "Bitte einen Button-Text angeben.");
+      if (buttonLabel || buttonUrl) {
+        const validUrl = !/[\\\s]/.test(buttonUrl) &&
+          (/^\/(?!\/)/.test(buttonUrl) || (/^https?:\/\//i.test(buttonUrl) && URL.canParse(buttonUrl)));
+        if (!validUrl) report("buttonUrl", "Bitte einen Pfad ab / oder eine vollständige http(s)-Adresse angeben.");
+      }
       if ((entry.format || "").includes("countdown")) {
         const match = /^(\d{4})-(\d{2})-(\d{2})-(\d{2}):(\d{2})$/.exec(entry.countdown || "");
         const date = match ? new Date(+match[1], +match[2] - 1, +match[3], +match[4], +match[5]) : null;
@@ -3847,8 +3861,10 @@ function validate(entries, typeKey) {
             date.getDate() !== +match[3] || date.getHours() !== +match[4] || date.getMinutes() !== +match[5]) {
           report("countdown", "Countdown benötigt einen gültigen Zeitpunkt im Format JJJJ-MM-TT-HH:mm.");
         }
-        if (!entry.text_id || !entries.some(other => other.id === entry.text_id)) {
-          report("text_id", "Bitte eine vorhandene Text-ID als Folgetext angeben.");
+      }
+      if ((entry.format || "").includes("countdown") || entry.format === "ticket-schedule") {
+        if (!entry.text_id || !entries.some(other => other.id === entry.text_id && other !== entry)) {
+          report("text_id", "Bitte eine andere vorhandene Text-ID als Folgetext angeben.");
         }
       }
     }
@@ -4249,10 +4265,17 @@ function renderEntries(typeKey, dataList = null, { useTemplate = false } = {}) {
 
 let galleryTexts = [];
 let galleryTextsBranch = "";
+let galleryTicketDates = null;
 
 async function loadGalleryTexts() {
   const branch = getSourceBranch();
-  const response = await fetch(`https://raw.githubusercontent.com/${CONFIG.GITHUB_OWNER}/${CONFIG.GITHUB_REPO}/${encodeURIComponent(branch)}/src/data/home-gallery-texts.json`, { cache: "no-store" });
+  const base = `https://raw.githubusercontent.com/${CONFIG.GITHUB_OWNER}/${CONFIG.GITHUB_REPO}/${encodeURIComponent(branch)}/src/data`;
+  const [response, ticketDates] = await Promise.all([
+    fetch(`${base}/home-gallery-texts.json`, { cache: "no-store" }),
+    fetch(`${base}/ticket-dates.json`, { cache: "no-store" })
+      .then(result => result.ok ? result.json() : null)
+      .catch(() => null)
+  ]);
   if (!response.ok) throw new Error(`Headertexte konnten nicht geladen werden: HTTP ${response.status}`);
   const texts = await response.json();
   if (!Array.isArray(texts) || texts.some(text => !text || typeof text.id !== "string" || !text.id.trim()) ||
@@ -4261,6 +4284,7 @@ async function loadGalleryTexts() {
   }
   if (branch !== getSourceBranch()) throw new Error("Quell-Branch wurde geändert. Bitte erneut laden.");
   galleryTexts = texts;
+  galleryTicketDates = ticketDates;
   galleryTextsBranch = branch;
 }
 
@@ -4294,9 +4318,10 @@ function getHomeGalleryTextFields(format) {
     "topline-headline-subline": ["topline", "headline", "subline"],
     "countdown-subline": ["countdown", "subline", "text_id"],
     "topline-countdown": ["topline", "countdown", "text_id"],
-    "topline-countdown-subline": ["topline", "countdown", "subline", "text_id"]
+    "topline-countdown-subline": ["topline", "countdown", "subline", "text_id"],
+    "ticket-schedule": ["headline", "subline", "text_id"]
   };
-  return ["id", "format", ...(fields[format] || fields["headline-subline"])];
+  return ["id", "format", ...(fields[format] || fields["headline-subline"]), "buttonLabel", "buttonUrl", "buttonExpiresAt"];
 }
 
 function toGalleryDateTimeInputValue(value) {
@@ -4344,7 +4369,15 @@ function normalizeGalleryCountdown(value) {
   return value.replace(/^(\d{4})-(\d{2})_(\d{2})_(\d{2}):(\d{2})$/, "$1-$2-$3-$4:$5");
 }
 
-function getGalleryTextPreview(id, texts, now = Date.now()) {
+function parseGalleryDateTime(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})-(\d{2}):(\d{2})$/.exec(normalizeGalleryCountdown(value) || "");
+  if (!match) return NaN;
+  const date = new Date(+match[1], +match[2] - 1, +match[3], +match[4], +match[5]);
+  return date.getFullYear() === +match[1] && date.getMonth() === +match[2] - 1 &&
+    date.getDate() === +match[3] && date.getHours() === +match[4] && date.getMinutes() === +match[5] ? date.getTime() : NaN;
+}
+
+function getGalleryTextPreview(id, texts, now = Date.now(), ticketDates = null) {
   if (id === null || id === "__no_text__") return [];
   const original = texts.find(text => text.id === id) || texts.find(text => text.id === "welcome") || {
     format: "headline-subline", headline: "Herzlich willkommen beim Sandersdorfer Karnevalsverein e.V.",
@@ -4361,26 +4394,24 @@ function getGalleryTextPreview(id, texts, now = Date.now()) {
     "topline-countdown-subline": ["topline", "countdown", "subline"]
   };
   const fieldsFor = item => formats[item.format] || formats["headline-subline"];
-  const deadline = item => {
-    const match = /^(\d{4})-(\d{2})-(\d{2})-(\d{2}):(\d{2})$/.exec(normalizeGalleryCountdown(item.countdown) || "");
-    if (!match) return NaN;
-    const date = new Date(+match[1], +match[2] - 1, +match[3], +match[4], +match[5]);
-    return date.getFullYear() === +match[1] && date.getMonth() === +match[2] - 1 &&
-      date.getDate() === +match[3] && date.getHours() === +match[4] && date.getMinutes() === +match[5] ? date.getTime() : NaN;
-  };
-  while (fieldsFor(text).includes("countdown") && deadline(text) <= now) {
+  const ticketSteps = now >= Date.parse(ticketDates?.publishAt) && now < Date.parse(ticketDates?.deleteAt) &&
+    Array.isArray(ticketDates.steps)
+    ? ticketDates.steps.filter(step => step?.title && Array.isArray(step.dates) && step.dates.length)
+    : [];
+  while ((fieldsFor(text).includes("countdown") && parseGalleryDateTime(text.countdown) <= now) ||
+         (text.format === "ticket-schedule" && !ticketSteps.length)) {
     visited.add(text.id);
     const next = texts.find(item => item.id === text.text_id);
     if (!next) break;
     if (visited.has(next.id)) { text = original; break; }
     text = next;
   }
-  return fieldsFor(text).map(field => {
+  const parts = fieldsFor(text).map(field => {
     if (field !== "countdown") {
       const aliases = { topline: "eyebrow", headline: "title", subline: "text" };
       return { field, value: String(text[field] ?? text[aliases[field]] ?? "") };
     }
-    const target = deadline(text);
+    const target = parseGalleryDateTime(text.countdown);
     if (!Number.isFinite(target)) return { field, value: "Countdown nicht verfügbar" };
     const seconds = Math.max(0, Math.ceil((target - now) / 1000));
     const values = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24,
@@ -4389,6 +4420,15 @@ function getGalleryTextPreview(id, texts, now = Date.now()) {
     const units = values.map((value, index) => ({ value: String(value).padStart(2, "0"), label: labels[index] }));
     return { field, value: values.map((value, index) => `${value} ${labels[index]}`).join("  "), units };
   }).filter(part => part.value);
+  if (text.format === "ticket-schedule" && ticketSteps.length) {
+    const lines = ticketSteps.map(step => [step.title, ...step.dates.map(date => date.label)].join(" · "));
+    parts.push({ field: "subline", value: [...lines, ticketDates.location].filter(Boolean).join("\n") });
+  }
+  const label = typeof text.buttonLabel === "string" ? text.buttonLabel.trim() : "";
+  const url = typeof text.buttonUrl === "string" ? text.buttonUrl.trim() : "";
+  const expiresAt = parseGalleryDateTime(text.buttonExpiresAt);
+  if (label && url && !(now >= expiresAt)) parts.push({ field: "button", value: label });
+  return parts;
 }
 
 function updateGalleryTextPreview(entry) {
@@ -4402,7 +4442,7 @@ function updateGalleryTextPreview(entry) {
     overlay.className = "gallery-text-preview";
     wrap.append(overlay);
   }
-  const parts = getGalleryTextPreview(select.value, galleryTexts);
+  const parts = getGalleryTextPreview(select.value, galleryTexts, Date.now(), galleryTicketDates);
   const signature = JSON.stringify(parts);
   if (overlay.dataset.signature === signature) return;
   overlay.dataset.signature = signature;

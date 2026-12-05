@@ -114,6 +114,7 @@ test('dropdown preserves default, null, unknown and available references', () =>
 test('preview respects all formats, legacy fields, line breaks and plain text', () => {
   const context = vm.createContext({});
   loadFunction('normalizeGalleryCountdown', context);
+  loadFunction('parseGalleryDateTime', context);
   loadFunction('getGalleryTextPreview', context);
   const now = new Date(2026, 10, 11, 11, 10).getTime();
   for (const format of ['headline-subline', 'topline-headline', 'topline-headline-subline',
@@ -129,10 +130,21 @@ test('preview respects all formats, legacy fields, line breaks and plain text', 
   const legacy = context.getGalleryTextPreview('a', [{ id: 'a', format: 'unknown', title: 'Alt', text: 'Text' }]);
   assert.deepEqual(Array.from(legacy, part => part.value), ['Alt', 'Text']);
   assert.equal(context.getGalleryTextPreview('missing', []).length, 2);
+  const withButton = context.getGalleryTextPreview('a', [
+    { id: 'a', headline: 'Kartenverkauf', buttonLabel: 'Infos', buttonUrl: '/faq/kartenverkauf/' }
+  ]);
+  assert.equal(withButton.at(-1).field, 'button');
+  assert.equal(withButton.at(-1).value, 'Infos');
+  const expires = new Date(2026, 11, 5, 15, 0).getTime();
+  const expiring = [{ id: 'a', headline: 'Kartenverkauf', buttonLabel: 'Infos',
+    buttonUrl: '/faq/kartenverkauf/', buttonExpiresAt: '2026-12-05-15:00' }];
+  assert.equal(context.getGalleryTextPreview('a', expiring, expires - 1).at(-1).field, 'button');
+  assert.equal(context.getGalleryTextPreview('a', expiring, expires).length, 1);
 });
 test('countdown preview resolves follow-up texts and handles cycles and invalid dates', () => {
   const context = vm.createContext({});
   loadFunction('normalizeGalleryCountdown', context);
+  loadFunction('parseGalleryDateTime', context);
   loadFunction('getGalleryTextPreview', context);
   const now = new Date(2026, 10, 12).getTime();
   const a = { id: 'a', format: 'countdown-subline', countdown: '2026-11_11_11:11', text_id: 'b' };
@@ -144,8 +156,25 @@ test('countdown preview resolves follow-up texts and handles cycles and invalid 
   }
   assert.equal(context.getGalleryTextPreview('a', [{ ...a, countdown: '2026-02_30_11:11' }], now)[0].value, 'Countdown nicht verfügbar');
 });
+test('ticket schedule preview uses the fallback outside the sale window', () => {
+  const context = vm.createContext({});
+  loadFunction('normalizeGalleryCountdown', context);
+  loadFunction('parseGalleryDateTime', context);
+  loadFunction('getGalleryTextPreview', context);
+  const texts = [{ id: 'sale', format: 'ticket-schedule', headline: 'Kartenverkauf', text_id: 'welcome' },
+    { id: 'welcome', headline: 'Willkommen' }];
+  const schedule = { publishAt: '2026-12-01T00:00:00Z', deleteAt: '2027-01-01T00:00:00Z',
+    steps: [{ title: 'Freier Verkauf', dates: [{ label: '17.12.2026' }] }] };
+  const preview = date => context.getGalleryTextPreview('sale', texts, Date.parse(date), schedule);
+  assert.equal(preview('2026-11-30T23:59:59Z')[0].value, 'Willkommen');
+  assert.match(preview('2026-12-01T00:00:00Z')[1].value, /Freier Verkauf.*17.12.2026/);
+  assert.equal(preview('2027-01-01T00:00:00Z')[0].value, 'Willkommen');
+});
+
 test('header text validation checks dates, unique IDs and follow-up references', () => {
   const { context } = setup();
+  loadFunction('normalizeGalleryCountdown', context);
+  loadFunction('parseGalleryDateTime', context);
   context.specs['home-gallery-texts'] = { fields: [] };
   const welcome = { id: 'welcome', format: 'headline-subline', headline: 'Hallo' };
   const countdown = { id: 'session', format: 'countdown-subline', countdown: '2026-11-11-11:11', text_id: 'welcome' };
@@ -158,6 +187,11 @@ test('header text validation checks dates, unique IDs and follow-up references',
     assert.ok(validate([welcome, { ...countdown, countdown: date }]).length > 0, date);
   }
   assert.ok(validate([welcome, { ...countdown, text_id: 'missing' }]).length > 0);
+  assert.equal(validate([{ ...welcome, buttonLabel: 'Infos', buttonUrl: '/faq/kartenverkauf/' }]).length, 0);
+  for (const buttonUrl of ['', '//external.example', 'javascript:alert(1)']) {
+    assert.ok(validate([{ ...welcome, buttonLabel: 'Infos', buttonUrl }]).length > 0);
+  }
+  assert.ok(validate([{ ...welcome, buttonUrl: '/faq/' }]).length > 0);
   assert.ok(validate([welcome, { ...welcome }]).length > 0);
 });
 test('royals accept an omitted image or an image without src', () => {
@@ -170,6 +204,7 @@ test('royals accept an omitted image or an image without src', () => {
 test('existing live countdown date format renders like the documented format', () => {
   const context = vm.createContext({});
   loadFunction('normalizeGalleryCountdown', context);
+  loadFunction('parseGalleryDateTime', context);
   loadFunction('getGalleryTextPreview', context);
   const now = new Date(2026, 10, 11, 11, 10).getTime();
   const text = { id: 'session-counter', format: 'topline-countdown-subline',
@@ -187,7 +222,7 @@ test('header text form shows only format fields and refreshes local reference op
     document: { createElement: () => ({}) } });
   for (const name of ['getHomeGalleryTextFields', 'refreshHomeGalleryTextForms']) loadFunction(name, context);
   function entry(id, format, reference = '') {
-    const inputs = Object.fromEntries(['id', 'format', 'topline', 'headline', 'subline', 'countdown', 'text_id'].map(field => {
+    const inputs = Object.fromEntries(['id', 'format', 'topline', 'headline', 'subline', 'countdown', 'text_id', 'buttonLabel', 'buttonUrl', 'buttonExpiresAt'].map(field => {
       const wrapper = { hidden: false, classList: { toggle(_className, hidden) { wrapper.hidden = hidden; } } };
       const input = { value: '', dataset: { field }, closest: () => wrapper, options: [],
         replaceChildren() { this.options = []; this.value = ''; }, append(option) { this.options.push(option); } };
@@ -212,7 +247,7 @@ test('header text form shows only format fields and refreshes local reference op
     'countdown-subline', 'topline-countdown', 'topline-countdown-subline']) {
     countdown.inputs.format.value = format;
     context.refreshHomeGalleryTextForms();
-    const active = ['id', 'format', ...format.split('-'), ...(format.includes('countdown') ? ['text_id'] : [])];
+    const active = ['id', 'format', 'buttonLabel', 'buttonUrl', 'buttonExpiresAt', ...format.split('-'), ...(format.includes('countdown') ? ['text_id'] : [])];
     for (const [field, input] of Object.entries(countdown.inputs)) {
       assert.equal(input.disabled, !active.includes(field), `${format}: ${field}`);
       assert.equal(input.closest().hidden, !active.includes(field));
