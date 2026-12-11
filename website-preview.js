@@ -58,7 +58,7 @@
   entriesEl.addEventListener('change', schedule);
   new MutationObserver(schedule).observe(entriesEl, { childList: true, subtree: true });
   typeSelect.addEventListener('change', refresh);
-  sourceBranchSelect.addEventListener('change', refresh);
+  sourceBranchInput.addEventListener('change', refresh);
   window.addEventListener('skv-auth-change', refresh);
   window.addEventListener('storage', event => {
     if (event.key === key && event.newValue === null) { signature = ''; }

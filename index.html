@@ -16,8 +16,8 @@
       <div class="app-header-inner">
         <div class="branch-toolbar">
           <div>
-            <label for="sourceBranchSelect">Quell-Branch (JSON laden)</label>
-            <select id="sourceBranchSelect"></select>
+            <label for="sourceBranchInput">Quell-Branch (JSON laden)</label>
+            <input id="sourceBranchInput" list="branchesList" type="text" value="main" />
           </div>
           <div>
             <label for="targetBranchInput">Ziel-Branch (Commit)</label>
@@ -57,7 +57,8 @@
       <section class="panel" aria-labelledby="wartungsmodusHeading">
         <h2 id="wartungsmodusHeading">Wartungsmodus der Website</h2>
         <p>Der Schalter speichert den Status auf dem ausgewählten Ziel-Branch. Für die Live-Website muss der neue Stand ins Website-Deployment gelangen.</p>
-        <p id="wartungsmodusStatus" class="commit-status" role="status">Status wird geladen …</p>
+        <p id="wartungsmodusStatus" class="commit-status" role="status">Status abrufen, um den Wartungsmodus zu prüfen.</p>
+        <p id="githubReadLimitStatus" class="commit-status" role="status" hidden></p>
         <div class="actions">
           <button type="button" id="wartungsmodusToggle" disabled>Wartungsmodus ändern</button>
           <button type="button" id="wartungsmodusRefresh" class="secondary-button">Status abrufen</button>
@@ -101,8 +102,6 @@
         <div class="actions">
           <button id="addEntryBtn" type="button">Eintrag hinzufügen</button>
           <button id="generateBtn" type="button">Validieren</button>
-          <button id="createGalleryScaffoldBtn" type="button">Neue Galerie anlegen</button>
-          <button id="deleteGalleryScaffoldBtn" type="button">Galerie löschen</button>
         </div>
       </section>
 
@@ -247,44 +246,6 @@
         <div class="actions">
           <button id="confirmGalleryInternalImageBtn" type="button">Datei übernehmen</button>
           <button id="cancelGalleryInternalImageBtn" type="button" class="secondary-button">Abbrechen</button>
-        </div>
-      </form>
-    </dialog>
-
-
-    <dialog id="galleryCreateDialog" class="confirm-dialog">
-      <form id="galleryCreateForm" method="dialog" class="confirm-dialog-form">
-        <h2>Neue Galerie anlegen</h2>
-        <label for="galleryCreateTechName">Technischer Name</label>
-        <input id="galleryCreateTechName" type="text" placeholder="z. B. fasching26" required />
-        <label for="galleryCreateDisplayName">Leserlicher Name</label>
-        <input id="galleryCreateDisplayName" type="text" placeholder="z. B. Fasching 2026" required />
-        <p><strong>Vorschau Dateien</strong></p>
-        <pre id="galleryCreatePreviewPaths"></pre>
-        <p><strong>Vorschau index.html</strong></p>
-        <pre id="galleryCreatePreviewHtml"></pre>
-        <p><strong>Vorschau JSON</strong></p>
-        <pre id="galleryCreatePreviewJson"></pre>
-        <div class="actions">
-          <button id="galleryCreatePreviewBtn" type="button">Vorschau aktualisieren</button>
-          <button id="galleryCreateCommitBtn" type="button">Direkt committen</button>
-          <button id="galleryCreateCancelBtn" type="button" class="secondary-button">Schließen</button>
-        </div>
-      </form>
-    </dialog>
-
-
-    <dialog id="galleryDeleteScaffoldDialog" class="confirm-dialog">
-      <form id="galleryDeleteScaffoldForm" method="dialog" class="confirm-dialog-form">
-        <h2>Galerie löschen</h2>
-        <label for="galleryDeleteTechName">Technischer Name</label>
-        <input id="galleryDeleteTechName" type="text" placeholder="z. B. fasching26" required />
-        <p><strong>Vorschau zu löschende Dateien</strong></p>
-        <pre id="galleryDeletePreviewPaths"></pre>
-        <div class="actions">
-          <button id="galleryDeletePreviewBtn" type="button">Vorschau aktualisieren</button>
-          <button id="galleryDeleteCommitBtn" type="button">Direkt committen</button>
-          <button id="galleryDeleteCancelBtn" type="button" class="secondary-button">Schließen</button>
         </div>
       </form>
     </dialog>

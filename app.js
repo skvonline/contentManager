@@ -48,6 +48,8 @@ const linktreeIconOptions = [
   { value: "download", label: "download" }
 ];
 
+const archiveGalleryEventTypes = ["Sessionseröffnung", "Lumpenball", "Fasching", "Narrengipfel", "Sonstiges"];
+
 const specs = {
   "ticket-dates": {
     filename: "ticket-dates.json",
@@ -374,6 +376,44 @@ const specs = {
       adultPair: [{ prince: "Max I.", princess: "Mia I." }]
     }
   },
+  "sessions-archiv": {
+    filename: "sessions-archiv.json",
+    label: "Sessionsarchiv",
+    summaryKeys: ["session", "year"],
+    fields: [
+      { name: "session", label: "Session", type: "text", required: true, placeholder: "48. Session" },
+      { name: "year", label: "Jahresangabe", type: "text", required: true, placeholder: "2026/2027" },
+      { name: "motto", label: "Sessionsmotto", type: "text" },
+      { name: "events", label: "Veranstaltungen", type: "list", itemFields: [
+        { name: "title", label: "Veranstaltungstitel", type: "text", required: true },
+        { name: "date", label: "Datum", type: "text", placeholder: "JJJJ-MM-TT oder JJJJ-MM",
+          help: "Wenn nur der Monat bekannt ist, JJJJ-MM eingeben. Ist kein Datum bekannt, das Feld frei lassen." }
+      ] }
+    ],
+    template: { session: "48. Session", year: "2026/2027", motto: "" }
+  },
+  "archive-galleries": {
+    filename: "gallerys.json",
+    label: "Archivgalerien",
+    documentObject: true,
+    summaryKeys: ["baseUrl"],
+    fields: [
+      { name: "baseUrl", label: "Öffentlicher pCloud-Stammordner", type: "text", required: true },
+      { name: "sessions", label: "Sessions", type: "list", itemFields: [
+        { name: "number", label: "Sessionnummer", type: "text", required: true, placeholder: "48" },
+        { name: "galleries", label: "Galerien dieser Session", type: "list", itemFields: [
+          { name: "eventType", label: "Veranstaltungsart", type: "select", required: true,
+            options: archiveGalleryEventTypes.map(value => ({ value, label: value })) },
+          { name: "title", label: "Galerietitel", type: "text" },
+          { name: "period", label: "Monat und Jahr", type: "month", required: true, placeholder: "JJJJ-MM" },
+          { name: "id", label: "Galerie-ID für die Adresse", type: "text", readOnly: true,
+            help: "Wird automatisch vergeben. Änderungen an der Galerie ändern auch ihre Adresse." },
+          { name: "folder", label: "Galerieordner", type: "text", required: true, placeholder: "lumpenball" }
+        ] }
+      ] }
+    ],
+    template: { baseUrl: "", sessions: [] }
+  },
   linktree: {
     filename: "linktree.json",
     summaryKeys: ["text", "url"],
@@ -420,22 +460,6 @@ const specs = {
       countdown: "2026-05-09-16:30",
       publishAt: "2026-04-18-15:00",
       deleteAt: "2026-05-09-16:30"
-    }
-  },
-  "gallery-overview": {
-    filename: "gallery-overview.json",
-    summaryKeys: ["name", "directory"],
-    fields: [
-      { name: "name", type: "text", required: true },
-      { name: "publishAt", type: "datetime", placeholder: "JJJJ-MM-TT-HH:mm" },
-      { name: "deleteAt", type: "datetime", required: true, placeholder: "JJJJ-MM-TT-HH:mm" },
-      { name: "directory", type: "text", required: true }
-    ],
-    template: {
-      name: "Fasching 2026",
-      publishAt: "2026-05-04-10:00",
-      deleteAt: "2028-05-05-10:00",
-      directory: "fasching26"
     }
   },
   faq: {
@@ -515,7 +539,7 @@ const specs = {
 };
 
 const typeSelect = document.querySelector("#typeSelect");
-const sourceBranchSelect = document.querySelector("#sourceBranchSelect");
+const sourceBranchInput = document.querySelector("#sourceBranchInput");
 const targetBranchInput = document.querySelector("#targetBranchInput");
 const syncBranchesBtn = document.querySelector("#syncBranchesBtn");
 const branchesList = document.querySelector("#branchesList");
@@ -574,21 +598,6 @@ const htmlEditorInput = document.querySelector("#htmlEditorInput");
 const htmlEditorHighlight = document.querySelector("#htmlEditorHighlight");
 const cancelHtmlEditorBtn = document.querySelector("#cancelHtmlEditorBtn");
 const formatHtmlEditorBtn = document.querySelector("#formatHtmlEditorBtn");
-const galleryCreateDialog = document.querySelector("#galleryCreateDialog");
-const galleryCreateTechName = document.querySelector("#galleryCreateTechName");
-const galleryCreateDisplayName = document.querySelector("#galleryCreateDisplayName");
-const galleryCreatePreviewPaths = document.querySelector("#galleryCreatePreviewPaths");
-const galleryCreatePreviewHtml = document.querySelector("#galleryCreatePreviewHtml");
-const galleryCreatePreviewJson = document.querySelector("#galleryCreatePreviewJson");
-const galleryCreatePreviewBtn = document.querySelector("#galleryCreatePreviewBtn");
-const galleryCreateCommitBtn = document.querySelector("#galleryCreateCommitBtn");
-const galleryCreateCancelBtn = document.querySelector("#galleryCreateCancelBtn");
-const galleryDeleteScaffoldDialog = document.querySelector("#galleryDeleteScaffoldDialog");
-const galleryDeleteTechName = document.querySelector("#galleryDeleteTechName");
-const galleryDeletePreviewPaths = document.querySelector("#galleryDeletePreviewPaths");
-const galleryDeletePreviewBtn = document.querySelector("#galleryDeletePreviewBtn");
-const galleryDeleteCommitBtn = document.querySelector("#galleryDeleteCommitBtn");
-const galleryDeleteCancelBtn = document.querySelector("#galleryDeleteCancelBtn");
 const specialFaqCreateDialog = document.querySelector("#specialFaqCreateDialog");
 const specialFaqCreateForm = document.querySelector("#specialFaqCreateForm");
 const specialFaqPagePath = document.querySelector("#specialFaqPagePath");
@@ -615,8 +624,6 @@ const selectedEntryImageFiles = new Map();
 const pendingEntryImageRepoDeletes = new Set();
 const detachedEntryImageUploads = new Set();
 let onlineJsonLoaded = false;
-let pendingGalleryScaffoldFiles = [];
-let galleryDirectorySuggestions = [];
 let activeHtmlAnswerInput = null;
 
 function escapeHtml(value) {
@@ -760,7 +767,7 @@ document.querySelectorAll("[data-html-tag]").forEach((button) => {
 });
 
 function getSourceBranch() {
-  const value = sourceBranchSelect?.value?.trim();
+  const value = sourceBranchInput?.value?.trim();
   return value || CONFIG.DEFAULT_SOURCE_BRANCH;
 }
 
@@ -772,7 +779,7 @@ function getTargetBranch() {
 function appendOption(key) {
   const opt = document.createElement("option");
   opt.value = key;
-  opt.textContent = `${key === "ticket-dates" ? "Kartenverkauf – Verkaufstermine" : key} (${specs[key].filename})`;
+  opt.textContent = `${specs[key].label || (key === "ticket-dates" ? "Kartenverkauf – Verkaufstermine" : key)} (${specs[key].filename})`;
   typeSelect.append(opt);
 }
 
@@ -901,9 +908,6 @@ function updateTypeDependentUi() {
       : "FAQ-Dateiname (ohne .json)";
   }
   if (confirmGalleryBtn) confirmGalleryBtn.textContent = typeSelect.value === "gallery" ? "Ordner bestätigen" : "Dateiname bestätigen";
-  const showGalleryOverviewActions = typeSelect.value === "gallery-overview";
-  createGalleryScaffoldBtn?.classList.toggle("hidden", !showGalleryOverviewActions);
-  deleteGalleryScaffoldBtn?.classList.toggle("hidden", !showGalleryOverviewActions);
   updateGalleryConfirmationState();
 }
 
@@ -1527,7 +1531,7 @@ async function fetchInternalEntryImages(imageInput) {
   let lastError = null;
   for (const apiUrl of apiUrls) {
     try {
-      const response = await fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } });
+      const response = await fetchGitHub(apiUrl, { headers: { Accept: "application/vnd.github+json" } });
       if (!response.ok) {
         lastError = new Error(`Ordner konnte nicht geladen werden (HTTP ${response.status}).`);
         continue;
@@ -1797,53 +1801,6 @@ async function startManagedFileReplacement(entryEl) {
 }
 
 
-async function fetchGalleryDirectories() {
-  const owner = CONFIG.GITHUB_OWNER;
-  const repo = CONFIG.GITHUB_REPO;
-  const branch = getSourceBranch();
-  const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/galerie?ref=${encodeURIComponent(branch)}`;
-  const response = await fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } });
-  if (!response.ok) throw new Error(`Galerie-Ordner konnten nicht geladen werden (HTTP ${response.status}).`);
-  const payload = await response.json();
-  if (!Array.isArray(payload)) return [];
-  return payload
-    .filter((item) => item?.type === "dir" && typeof item?.name === "string")
-    .map((item) => item.name)
-    .sort((a, b) => a.localeCompare(b, "de"));
-}
-
-function ensureGalleryDirectoryDatalist() {
-  let datalist = document.querySelector('#galleryDirectorySuggestions');
-  if (!datalist) {
-    datalist = document.createElement('datalist');
-    datalist.id = 'galleryDirectorySuggestions';
-    document.body.append(datalist);
-  }
-  datalist.innerHTML = '';
-  galleryDirectorySuggestions.forEach((name) => {
-    const option = document.createElement('option');
-    option.value = name;
-    datalist.append(option);
-  });
-}
-
-function applyGalleryDirectorySuggestionsToInputs() {
-  if (typeSelect.value !== 'gallery-overview') return;
-  ensureGalleryDirectoryDatalist();
-  entriesEl.querySelectorAll('input[data-field="directory"]').forEach((input) => {
-    input.setAttribute('list', 'galleryDirectorySuggestions');
-  });
-}
-
-async function refreshGalleryDirectorySuggestions() {
-  if (typeSelect.value !== 'gallery-overview') return;
-  try {
-    galleryDirectorySuggestions = await fetchGalleryDirectories();
-    applyGalleryDirectorySuggestionsToInputs();
-  } catch (error) {
-    galleryDirectorySuggestions = [];
-  }
-}
 function createInput(field, value) {
   const wrapper = document.createElement("div");
   wrapper.className = "form-field";
@@ -1878,6 +1835,10 @@ function createInput(field, value) {
     input = document.createElement("input");
     input.type = "checkbox";
     input.checked = toInputValue(normalizedValue, field.type);
+  } else if (field.type === "month") {
+    input = document.createElement("input");
+    input.type = "month";
+    input.value = normalizedValue || "";
   } else if (field.type === "localDatetime") {
     input = document.createElement("input");
     input.type = "datetime-local";
@@ -1923,10 +1884,6 @@ function createInput(field, value) {
   }
 
   if (field.placeholder) input.placeholder = field.placeholder;
-  if (typeSelect.value === "gallery-overview" && field.name === "directory" && input.tagName === "INPUT") {
-    ensureGalleryDirectoryDatalist();
-    input.setAttribute("list", "galleryDirectorySuggestions");
-  }
   input.dataset.field = field.name;
   input.dataset.fieldType = field.type;
   input.dataset.required = String(!!field.required);
@@ -2088,6 +2045,7 @@ function addListItem(field, container, value = {}, onChange = () => {}) {
     }
     const { wrapper, input } = createInput(subField, normalizedValue[subField.name]);
     input.dataset.subField = subField.name;
+    if (subField.readOnly) input.readOnly = true;
     input.dataset.required = String(!!subField.required);
     if (field.name === "links" && subField.name === "label") {
       wrapper.querySelector("label").textContent = "Typ (optional)";
@@ -2270,7 +2228,7 @@ async function fetchInternalGalleryImages(mediaType = "image") {
   let lastError = null;
   for (const apiUrl of apiUrls) {
     try {
-      const response = await fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } });
+      const response = await fetchGitHub(apiUrl, { headers: { Accept: "application/vnd.github+json" } });
       if (!response.ok) {
         lastError = new Error(`Ordner konnte nicht geladen werden (HTTP ${response.status}).`);
         continue;
@@ -2323,7 +2281,7 @@ async function fetchInternalManagedFiles() {
   let lastError = null;
   for (const apiUrl of apiUrls) {
     try {
-      const response = await fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } });
+      const response = await fetchGitHub(apiUrl, { headers: { Accept: "application/vnd.github+json" } });
       if (!response.ok) {
         lastError = new Error(`Ordner konnte nicht geladen werden (HTTP ${response.status}).`);
         continue;
@@ -3576,6 +3534,12 @@ function readEntry(entryEl) {
       for (const nested of item.querySelectorAll(":scope > .list-block")) {
         row[nested.dataset.field] = readList(nested);
       }
+      if (typeSelect.value === "archive-galleries" && fieldName === "galleries") {
+        const session = block.closest(".list-item");
+        row.id = updateArchiveGalleryId(
+          item, row, session.querySelector('[data-sub-field="number"]').value.trim(), session.originalData.number
+        );
+      }
       if (typeSelect.value === "ticket-dates" || Object.keys(row).length > 0) items.push(row);
     }
     return items;
@@ -3693,6 +3657,82 @@ function markFieldError(element) {
   wrapper.classList.add("has-error");
 }
 
+function archiveGalleryFormData(document) {
+  return {
+    ...document,
+    sessions: Object.entries(document.sessions || {}).map(([number, galleries]) => ({ number, galleries }))
+  };
+}
+
+function archiveGalleryDocument({ sessions = [], ...document }) {
+  return {
+    ...document,
+    sessions: Object.fromEntries(sessions.map(({ number, galleries = [] }) => [
+      number,
+      [...galleries].sort((first, second) =>
+        first.period.localeCompare(second.period) || first.id.localeCompare(second.id))
+    ]))
+  };
+}
+
+function updateArchiveGalleryId(item, gallery, sessionNumber, originalSessionNumber) {
+  const keys = ["eventType", "title", "period", "folder"];
+  const signature = (entry, number) => JSON.stringify([number, ...keys.map(key => entry[key] || "")]);
+  const current = signature(gallery, sessionNumber);
+  const original = item.originalData;
+  let id = "";
+  if (original.id && current === signature(original, originalSessionNumber)) {
+    id = original.id;
+  } else if (isArchiveGalleryPeriod(gallery.period)) {
+    if (item.generatedGalleryId?.signature !== current) {
+      item.generatedGalleryId = { signature: current, id: gallery.period + "-" + crypto.randomUUID() };
+    }
+    id = item.generatedGalleryId.id;
+  }
+  item.querySelector('[data-sub-field="id"]').value = id;
+  return id;
+}
+
+function isArchiveGalleryPeriod(value) {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value || "");
+}
+
+function validateArchiveGalleryForm({ baseUrl, sessions = [] }) {
+  const errors = [];
+  try {
+    const url = new URL(baseUrl);
+    if (url.protocol !== "https:" || url.search || url.hash) throw new Error();
+  } catch {
+    errors.push("Bitte eine öffentliche HTTPS-Ordneradresse für pCloud eingeben.");
+  }
+  const numbers = new Set();
+  const galleryIds = new Set();
+  for (const { number, galleries = [] } of sessions) {
+    if (!/^[1-9]\d{0,5}$/.test(number || "") || numbers.has(number)) {
+      errors.push("Sessionnummern müssen eindeutig und positive Ganzzahlen ohne führende Nullen sein.");
+    }
+    numbers.add(number);
+    for (const { eventType, title, folder, id, period } of galleries) {
+      if (!archiveGalleryEventTypes.includes(eventType)) errors.push(`Session ${number}: Bitte eine Veranstaltungsart wählen.`);
+      if (eventType === "Sonstiges" && !title) errors.push(`Session ${number}: Sonstiges braucht einen Galerietitel.`);
+      if (!folder || folder === "." || folder === ".." ||
+          folder.includes("/") || folder.includes("\\")) {
+        errors.push(`Session ${number}: Jede Galerie braucht einen Ordnernamen ohne Pfadangabe.`);
+      }
+      if (!isArchiveGalleryPeriod(period)) {
+        errors.push(`Session ${number}: Bitte Monat und Jahr im Format JJJJ-MM angeben.`);
+      } else if (!id || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
+        errors.push(`Session ${number}: Die Galerie-ID darf nur Kleinbuchstaben, Zahlen und Bindestriche enthalten.`);
+      }
+      if (id && galleryIds.has(id)) {
+        errors.push(`Session ${number}: Die Galerie-ID ist bereits in einer Galerie im Archiv vergeben.`);
+      }
+      galleryIds.add(id);
+    }
+  }
+  return errors;
+}
+
 function validate(entries, typeKey) {
   const errors = [];
   const spec = specs[typeKey];
@@ -3712,6 +3752,11 @@ function validate(entries, typeKey) {
         errors.push({ text: `${issue.path || "Narrengipfel"}: ${issue.text}`,
           element: entryEl?.querySelector(`[data-narrengipfel-path="${issue.path}"]`) || entryEl });
       }
+      return;
+    }
+
+    if (typeKey === "archive-galleries") {
+      for (const text of validateArchiveGalleryForm(entry)) errors.push({ text, element: entryEl });
       return;
     }
 
@@ -3767,6 +3812,18 @@ function validate(entries, typeKey) {
               errors.push({ text: `Eintrag ${idx + 1}, links ${itemIdx + 1}: 'url' fehlt.`, element: urlInput });
             }
             return;
+          }
+
+          if (typeKey === "sessions-archiv" && field.name === "events") {
+            const dateInput = itemEl.querySelector('[data-sub-field="date"]');
+            const value = dateInput.value.trim();
+            if (value && !isArchiveGalleryPeriod(value)) {
+              const isoDay = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value);
+              const date = new Date(value + "T00:00:00Z");
+              if (!isoDay || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+                errors.push({ text: `Eintrag ${idx + 1}, Veranstaltung ${itemIdx + 1}: Bitte ein gültiges Datum im Format JJJJ-MM-TT oder JJJJ-MM eingeben.`, element: dateInput });
+              }
+            }
           }
 
           itemDefs.forEach((subField) => {
@@ -3983,7 +4040,8 @@ function addEntry(defaults = {}, { expand = true, insert = "auto", scrollToEntry
       subline: defaults.subline ?? defaults.text,
       countdown: normalizeGalleryCountdown(defaults.countdown) };
   }
-  const shouldPrepend = insert === "start" || (insert === "auto" && (typeKey === "news" || typeKey === "royals"));
+  const shouldPrepend = insert === "start" ||
+    (insert === "auto" && ["news", "royals", "sessions-archiv"].includes(typeKey));
 
   const entry = document.createElement("article");
   entry.className = "entry";
@@ -4229,7 +4287,9 @@ function validateAndGenerate() {
   renderValidation(errors);
 
   if (errors.length === 0) {
-    outputEl.textContent = JSON.stringify(specs[typeSelect.value].documentObject ? entries[0] : entries, null, 2);
+    const document = specs[typeSelect.value].documentObject ? entries[0] : entries;
+    const output = typeSelect.value === "archive-galleries" ? archiveGalleryDocument(document) : document;
+    outputEl.textContent = JSON.stringify(output, null, 2);
     resultActions.classList.remove("hidden");
   }
 
@@ -4246,6 +4306,7 @@ function renderEntries(typeKey, dataList = null, { useTemplate = false } = {}) {
   clearManagedTrackingState();
 
   if (specs[typeKey].documentObject && dataList && !Array.isArray(dataList)) dataList = [dataList];
+  if (typeKey === "archive-galleries" && Array.isArray(dataList)) dataList = dataList.map(archiveGalleryFormData);
   const defaults = Array.isArray(dataList) && dataList.length > 0
     ? dataList
     : useTemplate
@@ -4620,136 +4681,6 @@ async function createSpecialFaq(faqName) {
   }
 }
 
-
-
-function sanitizeGalleryTechnicalName(raw) {
-  return String(raw || "").trim().toLowerCase().replace(/[^a-z0-9-_]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
-}
-
-function buildGalleryCreateArtifacts(technicalName, readableName) {
-  const html = `<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8"/>
-    <script src="/src/js/script.js"></script>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>SKV | ${readableName}</title>
-    <meta name="description" content="Bildergalerie des Sandersdorfer Karnevalsverein e.V."/>
-    <meta name="gallery-source" content="../../src/data/gallerys/${technicalName}.json"/>
-    <link rel="stylesheet" href="../../src/css/style.css"/>
-    <link rel="stylesheet" href="../../src/css/gallery-detail.css"/>
-    <link rel="icon" href="../../src/img/logo.png"/>
-</head>
-<body data-page="legal">
-<div id="header-component"></div>
-
-<main class="section legal-page">
-    <section class="container legal-card">
-        <h1>${readableName}</h1>
-        <div id="gallery-grid" class="grid cards-3 gallery-grid" aria-live="polite"></div>
-    </section>
-</main>
-
-<div id="footer-component"></div>
-
-<div id="gallery-lightbox" class="gallery-lightbox" aria-hidden="true">
-    <button type="button" class="gallery-lightbox-backdrop" id="gallery-lightbox-backdrop" aria-label="Vorschau schließen"></button>
-    <div class="gallery-lightbox-dialog" role="dialog" aria-modal="true" aria-label="Bildvorschau">
-        <div class="gallery-lightbox-frame">
-            <img id="gallery-lightbox-image" class="gallery-lightbox-image" src="" alt=""/>
-            <p id="gallery-lightbox-caption" class="gallery-lightbox-caption"></p>
-        </div>
-        <div class="gallery-lightbox-controls">
-            <button type="button" class="gallery-lightbox-nav" id="gallery-lightbox-prev" aria-label="Vorheriges Bild">◀</button>
-            <button type="button" class="gallery-lightbox-close" id="gallery-lightbox-close" aria-label="Vorschau schließen">Schließen</button>
-            <button type="button" class="gallery-lightbox-nav" id="gallery-lightbox-next" aria-label="Nächstes Bild">▶</button>
-        </div>
-    </div>
-</div>
-
-<script src="../../src/js/gallery-detail.js"></script>
-</body>
-</html>
-`;
-  return {
-    technicalName,
-    readableName,
-    files: [
-      { path: `galerie/${technicalName}/index.html`, contentBase64: toBase64Utf8(html) },
-      { path: `src/data/gallerys/${technicalName}.json`, contentBase64: toBase64Utf8("[]\n") }
-    ],
-    previewPaths: [
-      `galerie/${technicalName}/`,
-      `galerie/${technicalName}/index.html`,
-      `src/data/gallerys/${technicalName}.json`,
-      `src/img/gallerys/${technicalName}/`
-    ],
-    html,
-    json: "[]"
-  };
-}
-
-
-async function fetchRepoFilesForPrefix(prefix, branch) {
-  const owner = CONFIG.GITHUB_OWNER;
-  const repo = CONFIG.GITHUB_REPO;
-  const headSha = await getBranchHeadSha({ owner, repo, branch, token: null });
-  if (!headSha) return [];
-  const commitResp = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/commits/${headSha}`, { headers: { Accept: "application/vnd.github+json" } });
-  if (!commitResp.ok) return [];
-  const commitPayload = await commitResp.json();
-  const treeSha = commitPayload?.tree?.sha;
-  if (!treeSha) return [];
-  const treeResp = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/${treeSha}?recursive=1`, { headers: { Accept: "application/vnd.github+json" } });
-  if (!treeResp.ok) return [];
-  const treePayload = await treeResp.json();
-  const all = Array.isArray(treePayload?.tree) ? treePayload.tree : [];
-  return all.filter((item) => item?.type === "blob" && typeof item?.path === "string" && item.path.startsWith(prefix)).map((item) => item.path);
-}
-
-async function buildGalleryDeleteArtifacts(technicalName) {
-  const branch = getTargetBranch();
-  const files = new Set([
-    `src/data/gallerys/${technicalName}.json`,
-    `galerie/${technicalName}/index.html`
-  ]);
-  const galerieFiles = await fetchRepoFilesForPrefix(`galerie/${technicalName}/`, branch);
-  const imageFiles = await fetchRepoFilesForPrefix(`src/img/gallerys/${technicalName}/`, branch);
-  galerieFiles.forEach((f) => files.add(f));
-  imageFiles.forEach((f) => files.add(f));
-  const sorted = [...files].sort((a,b)=>a.localeCompare(b,"de"));
-  return {
-    technicalName,
-    previewPaths: [`galerie/${technicalName}/`, ...sorted, `src/img/gallerys/${technicalName}/**`],
-    files: sorted.map((path) => ({ path, delete: true }))
-  };
-}
-
-function openGalleryScaffoldDeleteDialog() {
-  if (!galleryDeleteScaffoldDialog || typeof galleryDeleteScaffoldDialog.showModal !== "function") return;
-  galleryDeleteTechName.value = "";
-  galleryDeletePreviewPaths.textContent = "";
-  galleryDeleteScaffoldDialog.showModal();
-}
-
-async function commitGalleryDeleteDirect() {
-  const technicalName = sanitizeGalleryTechnicalName(galleryDeleteTechName?.value);
-  if (!technicalName) return window.alert("Bitte technischen Namen eingeben.");
-  const artifacts = await buildGalleryDeleteArtifacts(technicalName);
-  galleryDeletePreviewPaths.textContent = artifacts.previewPaths.join("\n");
-  const commitInput = await openCommitDialog(`Delete gallery scaffold for ${technicalName}`);
-  if (!commitInput) return;
-  const owner = CONFIG.GITHUB_OWNER; const repo = CONFIG.GITHUB_REPO; const branch = getTargetBranch();
-  galleryDeleteCommitBtn.disabled = true;
-  try {
-    const headSha = await ensureBranchExists({ owner, repo, branch, token: commitInput.token, baseBranch: getSourceBranch() });
-    const commitSha = await createSingleGitHubCommit({ owner, repo, branch, token: commitInput.token, message: commitInput.commitMessage, files: artifacts.files, headSha });
-    setCommitStatus(`Galerie gelöscht: <a href="https://github.com/${owner}/${repo}/compare/${encodeURIComponent(getSourceBranch())}...${encodeURIComponent(branch)}" target="_blank">Changes ansehen</a><br>Bitte kontrollieren sie, dass die eben gelöscht Galerie "${technicalName}" nicht mehr in der gallery-overview angegeben ist.`, "success");
-    if (galleryDeleteScaffoldDialog?.open) galleryDeleteScaffoldDialog.close();
-  } catch (error) {
-    setCommitStatus(`Galerie-Löschung fehlgeschlagen: ${error.message}`, "error");
-  } finally { galleryDeleteCommitBtn.disabled = false; }
-}
 function updateCompareLink() {
   if (!compareLink) return;
   const targetBranch = getTargetBranch();
@@ -4766,6 +4697,17 @@ function updateCommitBranchLabel() {
   commitBranchLabel.textContent = getTargetBranch();
 }
 
+const branchSuggestionsKey = `contentManager.branches.${CONFIG.GITHUB_OWNER}/${CONFIG.GITHUB_REPO}`;
+
+function showBranchSuggestions(branchNames) {
+  if (!branchesList) return;
+  branchesList.replaceChildren(...branchNames.map(name => {
+    const option = document.createElement("option");
+    option.value = name;
+    return option;
+  }));
+}
+
 async function syncBranches() {
   if (!syncBranchesBtn) return;
   const previousText = syncBranchesBtn.textContent;
@@ -4773,40 +4715,19 @@ async function syncBranches() {
   syncBranchesBtn.textContent = "🔄";
 
   try {
-    const response = await fetch(`https://api.github.com/repos/${CONFIG.GITHUB_OWNER}/${CONFIG.GITHUB_REPO}/branches?per_page=100`, {
+    const response = await fetchGitHub(`https://api.github.com/repos/${CONFIG.GITHUB_OWNER}/${CONFIG.GITHUB_REPO}/branches?per_page=100`, {
       headers: { Accept: "application/vnd.github+json" }
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     const branchNames = Array.isArray(payload) ? payload.map((branch) => branch?.name).filter(Boolean) : [];
 
-    if (sourceBranchSelect) {
-      const previousSource = sourceBranchSelect.value;
-      sourceBranchSelect.innerHTML = "";
-      branchNames.forEach((name) => {
-        const option = document.createElement("option");
-        option.value = name;
-        option.textContent = name;
-        sourceBranchSelect.append(option);
-      });
-      const nextSource = branchNames.includes(previousSource)
-        ? previousSource
-        : branchNames.includes(CONFIG.DEFAULT_SOURCE_BRANCH)
-          ? CONFIG.DEFAULT_SOURCE_BRANCH
-          : branchNames[0] || CONFIG.DEFAULT_SOURCE_BRANCH;
-      sourceBranchSelect.value = nextSource;
-      if (nextSource !== previousSource) {
-        entriesEl.querySelectorAll("[data-download-selection]").forEach(group => group.refreshOptions());
-      }
-    }
-
-    if (branchesList) {
-      branchesList.innerHTML = "";
-      branchNames.forEach((name) => {
-        const option = document.createElement("option");
-        option.value = name;
-        branchesList.append(option);
-      });
+    if (!branchNames.length) throw new Error("Keine Branches gefunden.");
+    showBranchSuggestions(branchNames);
+    try {
+      sessionStorage.setItem(branchSuggestionsKey, JSON.stringify(branchNames));
+    } catch {
+      // Branch suggestions can still be used on this page.
     }
 
     if (targetBranchInput && !targetBranchInput.value.trim()) {
@@ -4815,7 +4736,6 @@ async function syncBranches() {
     updateCompareLink();
     updateCalendarLink();
     updateCommitBranchLabel();
-    refreshGalleryDirectorySuggestions();
     syncBranchesBtn.textContent = "✓";
   } catch (error) {
     syncBranchesBtn.textContent = "!";
@@ -4893,8 +4813,68 @@ function fileToBase64(file) {
   });
 }
 
+const branchHeadCache = new Map();
+const branchHeadCacheDuration = 30_000;
+const githubReadResetKey = "contentManager.githubReadResetAt";
+let githubReadResetAt = 0;
+let githubReadResetTimer;
+
+function showGitHubReadReset() {
+  const notice = document.getElementById("githubReadLimitStatus");
+  const remaining = githubReadResetAt - Date.now();
+  clearTimeout(githubReadResetTimer);
+  if (notice) {
+    notice.hidden = remaining <= 0;
+    notice.textContent = remaining > 0
+      ? `GitHub-API-Limit erreicht. Status wieder abrufbar ab ${new Date(githubReadResetAt).toLocaleString("de-DE")} (Ortszeit).`
+      : "";
+  }
+  if (remaining > 0) githubReadResetTimer = setTimeout(showGitHubReadReset, remaining);
+}
+
+try {
+  githubReadResetAt = Number(sessionStorage.getItem(githubReadResetKey)) || 0;
+} catch {
+  // The rate limit still applies in memory when session storage is unavailable.
+}
+showGitHubReadReset();
+
+class GitHubReadLimitError extends Error {
+  constructor() {
+    super("GitHub-API-Limit erreicht.");
+  }
+}
+
+async function fetchGitHub(url, options = {}) {
+  const method = options.method || "GET";
+  const publicRead = method === "GET" && !options.headers?.Authorization;
+  if (publicRead && githubReadResetAt > Date.now()) throw new GitHubReadLimitError();
+
+  const response = await fetch(url, options);
+  if (response.ok && method !== "GET") branchHeadCache.clear();
+  if (publicRead && (response.status === 403 || response.status === 429)) {
+    const headers = response.headers;
+    const resetAt = Number(headers?.get("x-ratelimit-reset")) * 1000;
+    const retryAfter = Number(headers?.get("retry-after"));
+    const retryAt = headers?.get("x-ratelimit-remaining") === "0" && resetAt > Date.now()
+      ? resetAt
+      : retryAfter > 0 ? Date.now() + retryAfter * 1000 : 0;
+    if (retryAt > Date.now()) {
+      githubReadResetAt = Math.max(githubReadResetAt, retryAt);
+      try {
+        sessionStorage.setItem(githubReadResetKey, String(githubReadResetAt));
+      } catch {
+        // Session storage is optional.
+      }
+      showGitHubReadReset();
+      throw new GitHubReadLimitError();
+    }
+  }
+  return response;
+}
+
 async function githubApiRequest(url, { token, method = "GET", body, allowNotFound = false } = {}) {
-  const response = await fetch(url, {
+  const response = await fetchGitHub(url, {
     method,
     headers: {
       Accept: "application/vnd.github+json",
@@ -5015,7 +4995,7 @@ async function createSingleGitHubCommit({ owner, repo, branch, token, message, f
 }
 
 async function getRepositoryDefaultBranch({ owner, repo, token }) {
-  const response = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
+  const response = await fetchGitHub(`https://api.github.com/repos/${owner}/${repo}`, {
     headers: {
       Accept: "application/vnd.github+json",
       ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -5031,8 +5011,33 @@ async function getRepositoryDefaultBranch({ owner, repo, token }) {
   return payload.default_branch || "main";
 }
 
-async function getBranchHeadSha({ owner, repo, branch, token }) {
-  const response = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/ref/heads/${encodeURIComponent(branch)}`, {
+function getBranchHeadSha({ owner, repo, branch, token, refresh = false }) {
+  const url = `https://api.github.com/repos/${owner}/${repo}/git/ref/heads/${encodeURIComponent(branch)}`;
+  if (token) return fetchBranchHeadSha(url, token);
+
+  const cached = branchHeadCache.get(url);
+  if (cached && (cached.expiresAt === null || (!refresh && cached.expiresAt > Date.now()))) {
+    return cached.request;
+  }
+
+  for (const [key, entry] of branchHeadCache) {
+    if (entry.expiresAt !== null && entry.expiresAt <= Date.now()) branchHeadCache.delete(key);
+  }
+
+  const entry = { expiresAt: null, request: null };
+  entry.request = fetchBranchHeadSha(url).then(sha => {
+    entry.expiresAt = Date.now() + branchHeadCacheDuration;
+    return sha;
+  }).catch(error => {
+    if (branchHeadCache.get(url) === entry) branchHeadCache.delete(url);
+    throw error;
+  });
+  branchHeadCache.set(url, entry);
+  return entry.request;
+}
+
+async function fetchBranchHeadSha(url, token) {
+  const response = await fetchGitHub(url, {
     headers: {
       Accept: "application/vnd.github+json",
       ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -5056,7 +5061,7 @@ async function createBranchFromDefault({ owner, repo, branch, token, baseBranch 
     throw new Error(`Basis-Branch '${sourceBranch}' konnte nicht aufgelöst werden.`);
   }
 
-  const response = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/refs`, {
+  const response = await fetchGitHub(`https://api.github.com/repos/${owner}/${repo}/git/refs`, {
     method: "POST",
     headers: {
       Accept: "application/vnd.github+json",
@@ -5130,53 +5135,6 @@ function openCommitDialog(defaultMessage) {
 }
 
 
-async function commitGalleryCreateDirect() {
-  if (!galleryCreateTechName || !galleryCreateDisplayName) return;
-  const technicalName = sanitizeGalleryTechnicalName(galleryCreateTechName.value);
-  const readableName = galleryCreateDisplayName.value.trim();
-  if (!technicalName || !readableName) {
-    window.alert("Bitte technischen und leserlichen Namen eingeben.");
-    return;
-  }
-  const artifacts = buildGalleryCreateArtifacts(technicalName, readableName);
-  galleryCreatePreviewPaths.textContent = artifacts.previewPaths.join("\n");
-  galleryCreatePreviewHtml.textContent = artifacts.html;
-  galleryCreatePreviewJson.textContent = artifacts.json;
-
-  const commitInput = await openCommitDialog(`Create gallery scaffold for ${technicalName}`);
-  if (!commitInput) return;
-
-  const owner = CONFIG.GITHUB_OWNER;
-  const repo = CONFIG.GITHUB_REPO;
-  const branch = getTargetBranch();
-  galleryCreateCommitBtn.disabled = true;
-  setCommitStatus("Galerie-Commit wird vorbereitet...");
-  try {
-    const headSha = await ensureBranchExists({ owner, repo, branch, token: commitInput.token, baseBranch: getSourceBranch() });
-    const commitSha = await createSingleGitHubCommit({
-      owner, repo, branch, token: commitInput.token,
-      message: commitInput.commitMessage,
-      files: artifacts.files,
-      headSha
-    });
-    setCommitStatus(`Galerie erfolgreich erstellt: <a href="https://github.com/${owner}/${repo}/compare/${encodeURIComponent(getSourceBranch())}...${encodeURIComponent(branch)}" target="_blank">Changes ansehen</a>`, "success");
-    if (galleryCreateDialog?.open) galleryCreateDialog.close();
-  } catch (error) {
-    setCommitStatus(`Galerie-Commit fehlgeschlagen: ${error.message}`, "error");
-  } finally {
-    galleryCreateCommitBtn.disabled = false;
-  }
-}
-
-function openGalleryCreateDialog() {
-  if (!galleryCreateDialog || typeof galleryCreateDialog.showModal !== "function") return;
-  galleryCreateTechName.value = "";
-  galleryCreateDisplayName.value = "";
-  galleryCreatePreviewPaths.textContent = "";
-  galleryCreatePreviewHtml.textContent = "";
-  galleryCreatePreviewJson.textContent = "";
-  galleryCreateDialog.showModal();
-}
 async function commitGeneratedJson() {
   pruneUnusedSelectedGalleryFiles();
   pruneUnusedSelectedManagedFiles();
@@ -5210,8 +5168,7 @@ async function commitGeneratedJson() {
     const headSha = await ensureBranchExists({ owner, repo, branch, token: commitInput.token, baseBranch: getSourceBranch() });
     setCommitStatus("Commit wird erstellt...");
     const filesForCommit = [
-      { path, contentBase64: toBase64Utf8(`${JSON.stringify(parsedJson, null, 2)}\n`) },
-      ...pendingGalleryScaffoldFiles
+      { path, contentBase64: toBase64Utf8(`${JSON.stringify(parsedJson, null, 2)}\n`) }
     ];
 
     if (typeSelect.value === "narrengipfel") {
@@ -5400,10 +5357,8 @@ typeSelect.addEventListener("change", () => {
   if (DYNAMIC_FILE_TYPES.has(typeSelect.value)) {
     galleryNameInput.value = typeSelect.value === "special-faq" ? DEFAULT_SPECIAL_FAQ_NAME : DEFAULT_GALLERY_NAME;
   }
-  pendingGalleryScaffoldFiles = [];
   updateTypeDependentUi();
   renderEntries(typeSelect.value);
-  refreshGalleryDirectorySuggestions();
 });
 
 addEntryBtn.addEventListener("click", async () => {
@@ -5553,42 +5508,14 @@ addEntryBtn.addEventListener("click", async () => {
   }
 });
 
-const createGalleryScaffoldBtn = document.querySelector("#createGalleryScaffoldBtn");
-const deleteGalleryScaffoldBtn = document.querySelector("#deleteGalleryScaffoldBtn");
-createGalleryScaffoldBtn?.addEventListener("click", () => {
-  openGalleryCreateDialog();
-});
-deleteGalleryScaffoldBtn?.addEventListener("click", () => {
-  openGalleryScaffoldDeleteDialog();
-});
-galleryCreatePreviewBtn?.addEventListener("click", () => {
-  const technicalName = sanitizeGalleryTechnicalName(galleryCreateTechName?.value);
-  const readableName = galleryCreateDisplayName?.value?.trim() || "";
-  if (!technicalName || !readableName) {
-    window.alert("Bitte technischen und leserlichen Namen eingeben.");
-    return;
-  }
-  const artifacts = buildGalleryCreateArtifacts(technicalName, readableName);
-  galleryCreatePreviewPaths.textContent = artifacts.previewPaths.join("\n");
-  galleryCreatePreviewHtml.textContent = artifacts.html;
-  galleryCreatePreviewJson.textContent = artifacts.json;
-});
-galleryCreateCommitBtn?.addEventListener("click", commitGalleryCreateDirect);
-galleryCreateCancelBtn?.addEventListener("click", () => { if (galleryCreateDialog?.open) galleryCreateDialog.close(); });
-galleryDeletePreviewBtn?.addEventListener("click", async () => {
-  const technicalName = sanitizeGalleryTechnicalName(galleryDeleteTechName?.value);
-  if (!technicalName) return window.alert("Bitte technischen Namen eingeben.");
-  const artifacts = await buildGalleryDeleteArtifacts(technicalName);
-  galleryDeletePreviewPaths.textContent = artifacts.previewPaths.join("\n");
-});
-galleryDeleteCommitBtn?.addEventListener("click", commitGalleryDeleteDirect);
-galleryDeleteCancelBtn?.addEventListener("click", () => { if (galleryDeleteScaffoldDialog?.open) galleryDeleteScaffoldDialog.close(); });
 generateBtn.addEventListener("click", validateAndGenerate);
 loadOnlineBtn.addEventListener("click", loadOnlineJson);
 syncBranchesBtn?.addEventListener("click", syncBranches);
 confirmGalleryBtn.addEventListener("click", confirmGalleryName);
 
-sourceBranchSelect?.addEventListener("change", () => {
+sourceBranchInput?.addEventListener("change", () => {
+  sourceBranchInput.value = getSourceBranch();
+  updateCompareLink();
   entriesEl.querySelectorAll("[data-download-selection]").forEach(group => group.refreshOptions());
   galleryTexts = [];
   galleryTextsBranch = "";
@@ -5597,7 +5524,6 @@ sourceBranchSelect?.addEventListener("change", () => {
   resetValidationUi();
   setOnlineJsonLoaded(false);
   updateCalendarLink();
-  refreshGalleryDirectorySuggestions();
 });
 
 calendarLink?.addEventListener("click", (event) => {
@@ -5668,7 +5594,8 @@ function initWartungsmodusControls() {
   const path = "src/data/wartungsmodus.json";
   let enabled = null;
   let busy = false;
-  let reloadTimer;
+  let editingTargetBranch = false;
+  let editingSourceBranch = false;
 
   function showState(value, message) {
     enabled = value;
@@ -5694,20 +5621,20 @@ function initWartungsmodusControls() {
     busy = true;
     const branch = getTargetBranch();
     const baseBranch = getSourceBranch();
-    const selectionMatches = () => branch === getTargetBranch() && baseBranch === getSourceBranch();
+    const selectionMatches = () => !editingTargetBranch && !editingSourceBranch && branch === getTargetBranch() && baseBranch === getSourceBranch();
     toggle.disabled = true;
     refresh.disabled = true;
     try {
       await action({ branch, baseBranch, selectionMatches });
     } catch (error) {
       if (selectionMatches()) {
-        showState(null, `Wartungsstatus konnte nicht verarbeitet werden. Bitte rufe den Status erneut ab. ${error.message}`);
+        if (error instanceof GitHubReadLimitError) showState(null, "Wartungsstatus ist vorübergehend nicht verfügbar.");
+        else showState(null, `Wartungsstatus konnte nicht verarbeitet werden. ${error.message}`);
       }
     } finally {
       busy = false;
       refresh.disabled = false;
       if (selectionMatches()) toggle.disabled = enabled === null;
-      else loadStatus();
     }
   }
 
@@ -5715,12 +5642,23 @@ function initWartungsmodusControls() {
     showState(value, `Stand auf ${branch}: ${value ? "eingeschaltet" : "ausgeschaltet"}.${suffix}`);
   }
 
-  function loadStatus() {
-    clearTimeout(reloadTimer);
+  function loadStatus({ fresh = false } = {}) {
+    if (editingTargetBranch || editingSourceBranch) return;
     return run(async ({ branch, baseBranch, selectionMatches }) => {
       showState(null, `Wartungsstatus für ${branch} wird geladen …`);
-      const headSha = await getBranchHeadSha({ owner, repo, branch });
-      const baseSha = headSha || await getBranchHeadSha({ owner, repo, branch: baseBranch });
+      const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(branch)}/${path}`;
+      const rawResponse = await fetch(rawUrl, { cache: "no-store" });
+      if (rawResponse.ok) {
+        const { enabled: current } = await rawResponse.json();
+        if (typeof current !== "boolean") throw new Error("Der Wartungsstatus ist ungültig.");
+        if (selectionMatches()) showBranchState(branch, current);
+        return;
+      }
+      if (rawResponse.status !== 404) throw new Error(`Wartungsdatei konnte nicht geladen werden (HTTP ${rawResponse.status}).`);
+      if (!selectionMatches()) return;
+
+      const headSha = await getBranchHeadSha({ owner, repo, branch, refresh: fresh });
+      const baseSha = headSha || (branch !== baseBranch && await getBranchHeadSha({ owner, repo, branch: baseBranch, refresh: fresh }));
       if (!baseSha) throw new Error("Der Quell-Branch konnte nicht geladen werden.");
       const current = await readState(baseSha);
       if (!selectionMatches()) return;
@@ -5729,16 +5667,31 @@ function initWartungsmodusControls() {
     });
   }
 
-  function scheduleStatus() {
+  targetBranchInput?.addEventListener("input", () => {
+    editingTargetBranch = true;
     toggle.disabled = true;
-    clearTimeout(reloadTimer);
-    reloadTimer = setTimeout(loadStatus, 300);
+    showState(null, "Status für den neuen Branch abrufen.");
+  });
+  function confirmTargetBranch() {
+    editingTargetBranch = false;
   }
 
-  targetBranchInput?.addEventListener("input", scheduleStatus);
-  targetBranchInput?.addEventListener("change", loadStatus);
-  sourceBranchSelect?.addEventListener("change", loadStatus);
-  refresh.addEventListener("click", loadStatus);
+  targetBranchInput?.addEventListener("change", confirmTargetBranch);
+  targetBranchInput?.addEventListener("blur", () => {
+    if (editingTargetBranch) confirmTargetBranch();
+  });
+  sourceBranchInput?.addEventListener("input", () => {
+    editingSourceBranch = true;
+    toggle.disabled = true;
+    showState(null, "Status für die neue Branch-Auswahl abrufen.");
+  });
+  sourceBranchInput?.addEventListener("change", () => { editingSourceBranch = false; });
+  sourceBranchInput?.addEventListener("blur", () => { editingSourceBranch = false; });
+  refresh.addEventListener("click", () => {
+    editingTargetBranch = false;
+    editingSourceBranch = false;
+    loadStatus({ fresh: true });
+  });
   toggle.addEventListener("click", () => run(async ({ branch, baseBranch, selectionMatches }) => {
     const next = !enabled;
     const commitInput = await openCommitDialog(next ? "Wartungsmodus einschalten" : "Wartungsmodus ausschalten");
@@ -5766,7 +5719,6 @@ function initWartungsmodusControls() {
     });
     if (selectionMatches()) showBranchState(branch, next, " Die Änderung wird mit einem Deployment dieses Stands sichtbar.");
   }));
-  loadStatus();
 }
 
 
@@ -5866,16 +5818,19 @@ entriesEl.addEventListener("dragend", (event) => {
 });
 
 typeSelect.value = "news";
-if (sourceBranchSelect) {
-  sourceBranchSelect.innerHTML = `<option value="${CONFIG.DEFAULT_SOURCE_BRANCH}">${CONFIG.DEFAULT_SOURCE_BRANCH}</option>`;
-  sourceBranchSelect.value = CONFIG.DEFAULT_SOURCE_BRANCH;
+if (sourceBranchInput) {
+  sourceBranchInput.value = CONFIG.DEFAULT_SOURCE_BRANCH;
 }
 if (targetBranchInput) targetBranchInput.value = CONFIG.DEFAULT_TARGET_BRANCH;
 initWartungsmodusControls();
 updateCompareLink();
 updateCalendarLink();
 updateCommitBranchLabel();
-syncBranches();
+try {
+  const branchNames = JSON.parse(sessionStorage.getItem(branchSuggestionsKey));
+  if (Array.isArray(branchNames)) showBranchSuggestions(branchNames.filter(name => typeof name === "string"));
+} catch {
+  // Branch names can still be entered manually.
+}
 updateTypeDependentUi();
 renderEntries("news");
-refreshGalleryDirectorySuggestions();

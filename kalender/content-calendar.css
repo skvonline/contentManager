@@ -145,7 +145,6 @@ h1 {
 .legend-dot[data-accent="news"]::before { background: #2563eb; }
 .legend-dot[data-accent="events"]::before { background: #f97316; }
 .legend-dot[data-accent="header-notices"]::before { background: #dc2626; }
-.legend-dot[data-accent="gallery-overview"]::before { background: #059669; }
 
 .panel {
   border: 1px solid #cbdcf8;
@@ -371,7 +370,6 @@ button:disabled {
 .calendar-day-point[data-accent="news"] { border-left-color: #2563eb; }
 .calendar-day-point[data-accent="events"] { border-left-color: #f97316; }
 .calendar-day-point[data-accent="header-notices"] { border-left-color: #dc2626; }
-.calendar-day-point[data-accent="gallery-overview"] { border-left-color: #059669; }
 
 .calendar-day-point-title {
   font-size: 0.79rem;
@@ -416,7 +414,6 @@ button:disabled {
 .calendar-point[data-accent="news"]::before { background: #2563eb; }
 .calendar-point[data-accent="events"]::before { background: #f97316; }
 .calendar-point[data-accent="header-notices"]::before { background: #dc2626; }
-.calendar-point[data-accent="gallery-overview"]::before { background: #059669; }
 
 .calendar-point:hover {
   transform: translateY(-1px);

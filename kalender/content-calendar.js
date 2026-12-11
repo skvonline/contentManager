@@ -4,12 +4,11 @@ const CONFIG = {
   DEFAULT_SOURCE_BRANCH: "main"
 };
 
-const CALENDAR_SOURCE_TYPES = ["news", "events", "header-notices", "gallery-overview"];
+const CALENDAR_SOURCE_TYPES = ["news", "events", "header-notices"];
 const TYPE_META = {
   news: { filename: "news.json", label: "News", accent: "news" },
   events: { filename: "events.json", label: "Veranstaltung", accent: "events" },
-  "header-notices": { filename: "header-notices.json", label: "Header-Hinweis", accent: "header-notices" },
-  "gallery-overview": { filename: "gallery-overview.json", label: "Galerie", accent: "gallery-overview" }
+  "header-notices": { filename: "header-notices.json", label: "Header-Hinweis", accent: "header-notices" }
 };
 const DATE_KIND_LABELS = {
   publish: "Publish",
@@ -203,10 +202,6 @@ function buildDateRows(typeKey, entry) {
     pushRow("Countdown", entry.countdown, "countdown");
     pushRow("Löschung", entry.deleteAt, "delete");
   }
-  if (typeKey === "gallery-overview") {
-    pushRow("Veröffentlichung", entry.publishAt, "publish");
-    pushRow("Löschung", entry.deleteAt, "delete");
-  }
 
   return rows.sort((a, b) => a.timestamp - b.timestamp);
 }
@@ -215,13 +210,11 @@ function getTitle(typeKey, entry, index) {
   if (typeKey === "news") return entry.title || `News ${index + 1}`;
   if (typeKey === "events") return entry.title || `Veranstaltung ${index + 1}`;
   if (typeKey === "header-notices") return truncateText(entry.text || "Header-Hinweis", 90);
-  if (typeKey === "gallery-overview") return entry.name || entry.directory || `Galerie ${index + 1}`;
   return `Eintrag ${index + 1}`;
 }
 
 function getOverviewHint(typeKey, entry) {
   if (typeKey === "events") return entry.location || "Details anzeigen";
-  if (typeKey === "gallery-overview") return entry.directory || "Details anzeigen";
   return "Details anzeigen";
 }
 
@@ -240,9 +233,6 @@ function getMetaRows(typeKey, entry) {
   }
   if (typeKey === "header-notices") {
     return entry.text ? [{ label: "Text", value: truncateText(entry.text, 220) }] : [];
-  }
-  if (typeKey === "gallery-overview") {
-    return entry.directory ? [{ label: "Verzeichnis", value: entry.directory }] : [];
   }
   return [];
 }
