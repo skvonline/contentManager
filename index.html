@@ -25,6 +25,7 @@
           </div>
           <div class="branch-toolbar-actions">
             <a id="calendarLink" class="header-link-button" href="kalender/index.html?branch=main" aria-label="Contentkalender �ffnen" title="Contentkalender �ffnen">Contentkalender</a>
+            <button id="githubReadAccessBtn" class="header-link-button" type="button" aria-haspopup="dialog">GitHub-Lesezugriff</button>
             <button id="syncBranchesBtn" class="icon-button" type="button" aria-label="Branches synchronisieren" title="Branches synchronisieren">🔄</button>
             <a
               id="compareLink"
@@ -45,6 +46,7 @@
           </div>
         </div>
       </div>
+      <p id="branchSyncStatus" role="status" hidden></p>
       <datalist id="branchesList"></datalist>
     </header>
 
@@ -136,6 +138,21 @@
       </section>
     </main>
     <button id="scrollTopBtn" class="scroll-top-btn hidden" type="button" aria-label="Nach oben scrollen">^</button>
+
+    <dialog id="githubReadAccessDialog" class="commit-dialog" aria-labelledby="githubReadAccessTitle">
+      <form method="dialog" class="commit-dialog-form" autocomplete="off">
+        <h2 id="githubReadAccessTitle">GitHub-Lesezugriff</h2>
+        <p id="githubReadAccessState"></p>
+        <label for="githubReadToken">GitHub-Token (Contents: Read-only)</label>
+        <input id="githubReadToken" type="password" autocomplete="off" spellcheck="false" />
+        <p>Der Token bleibt bis zum Neuladen im Arbeitsspeicher dieser Seite.</p>
+        <div class="actions">
+          <button type="submit" value="save">Token verwenden</button>
+          <button type="submit" value="remove" class="secondary-button">Token entfernen</button>
+          <button type="submit" value="cancel" class="secondary-button">Schließen</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="commitDialog" class="commit-dialog">
       <form id="commitForm" method="dialog" class="commit-dialog-form" autocomplete="on">

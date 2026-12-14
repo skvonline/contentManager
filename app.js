@@ -4709,7 +4709,9 @@ function showBranchSuggestions(branchNames) {
 }
 
 async function syncBranches() {
-  if (!syncBranchesBtn) return;
+  if (!syncBranchesBtn || syncBranchesBtn.disabled) return;
+  const status = document.getElementById("branchSyncStatus");
+  status.hidden = true;
   const previousText = syncBranchesBtn.textContent;
   syncBranchesBtn.disabled = true;
   syncBranchesBtn.textContent = "🔄";
@@ -4718,7 +4720,7 @@ async function syncBranches() {
     const response = await fetchGitHub(`https://api.github.com/repos/${CONFIG.GITHUB_OWNER}/${CONFIG.GITHUB_REPO}/branches?per_page=100`, {
       headers: { Accept: "application/vnd.github+json" }
     });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw new Error(`GitHub meldet HTTP ${response.status}.`);
     const payload = await response.json();
     const branchNames = Array.isArray(payload) ? payload.map((branch) => branch?.name).filter(Boolean) : [];
 
@@ -4739,6 +4741,8 @@ async function syncBranches() {
     syncBranchesBtn.textContent = "✓";
   } catch (error) {
     syncBranchesBtn.textContent = "!";
+    status.textContent = `Branches konnten nicht geladen werden. ${error.message}`;
+    status.hidden = false;
   } finally {
     setTimeout(() => {
       syncBranchesBtn.textContent = previousText;
@@ -4818,15 +4822,17 @@ const branchHeadCacheDuration = 30_000;
 const githubReadResetKey = "contentManager.githubReadResetAt";
 let githubReadResetAt = 0;
 let githubReadResetTimer;
+let githubReadAccess = null;
+const githubRepositoryApi = `https://api.github.com/repos/${CONFIG.GITHUB_OWNER}/${CONFIG.GITHUB_REPO}`;
 
 function showGitHubReadReset() {
   const notice = document.getElementById("githubReadLimitStatus");
-  const remaining = githubReadResetAt - Date.now();
+  const remaining = (githubReadAccess?.resetAt ?? githubReadResetAt) - Date.now();
   clearTimeout(githubReadResetTimer);
   if (notice) {
     notice.hidden = remaining <= 0;
     notice.textContent = remaining > 0
-      ? `GitHub-API-Limit erreicht. Status wieder abrufbar ab ${new Date(githubReadResetAt).toLocaleString("de-DE")} (Ortszeit).`
+      ? `GitHub-API-Limit erreicht. Status wieder abrufbar ab ${new Date(githubReadAccess?.resetAt ?? githubReadResetAt).toLocaleString("de-DE")} (Ortszeit).`
       : "";
   }
   if (remaining > 0) githubReadResetTimer = setTimeout(showGitHubReadReset, remaining);
@@ -4847,12 +4853,22 @@ class GitHubReadLimitError extends Error {
 
 async function fetchGitHub(url, options = {}) {
   const method = options.method || "GET";
-  const publicRead = method === "GET" && !options.headers?.Authorization;
-  if (publicRead && githubReadResetAt > Date.now()) throw new GitHubReadLimitError();
+  const managedRead = method === "GET" && !options.headers?.Authorization &&
+    (url === githubRepositoryApi || url.startsWith(`${githubRepositoryApi}/`));
+  const access = managedRead ? githubReadAccess : null;
+  if (managedRead && (access?.resetAt ?? githubReadResetAt) > Date.now()) {
+    throw new GitHubReadLimitError();
+  }
 
-  const response = await fetch(url, options);
+  const response = await fetch(url, access ? {
+    ...options,
+    headers: { ...options.headers, Authorization: `Bearer ${access.token}` }
+  } : options);
+  if (access && response.status === 401) {
+    throw new Error("GitHub hat den Lese-Token abgelehnt. Bitte ersetze oder entferne ihn unter „GitHub-Lesezugriff“.");
+  }
   if (response.ok && method !== "GET") branchHeadCache.clear();
-  if (publicRead && (response.status === 403 || response.status === 429)) {
+  if (managedRead && (response.status === 403 || response.status === 429)) {
     const headers = response.headers;
     const resetAt = Number(headers?.get("x-ratelimit-reset")) * 1000;
     const retryAfter = Number(headers?.get("retry-after"));
@@ -4860,13 +4876,17 @@ async function fetchGitHub(url, options = {}) {
       ? resetAt
       : retryAfter > 0 ? Date.now() + retryAfter * 1000 : 0;
     if (retryAt > Date.now()) {
-      githubReadResetAt = Math.max(githubReadResetAt, retryAt);
-      try {
-        sessionStorage.setItem(githubReadResetKey, String(githubReadResetAt));
-      } catch {
-        // Session storage is optional.
+      if (access) {
+        access.resetAt = Math.max(access.resetAt, retryAt);
+      } else {
+        githubReadResetAt = Math.max(githubReadResetAt, retryAt);
+        try {
+          sessionStorage.setItem(githubReadResetKey, String(githubReadResetAt));
+        } catch {
+          // Session storage is optional.
+        }
       }
-      showGitHubReadReset();
+      if (access === githubReadAccess) showGitHubReadReset();
       throw new GitHubReadLimitError();
     }
   }
@@ -5511,6 +5531,32 @@ addEntryBtn.addEventListener("click", async () => {
 generateBtn.addEventListener("click", validateAndGenerate);
 loadOnlineBtn.addEventListener("click", loadOnlineJson);
 syncBranchesBtn?.addEventListener("click", syncBranches);
+
+const githubReadAccessBtn = document.getElementById("githubReadAccessBtn");
+const githubReadAccessDialog = document.getElementById("githubReadAccessDialog");
+const githubReadTokenInput = document.getElementById("githubReadToken");
+
+githubReadAccessBtn.addEventListener("click", () => {
+  document.getElementById("githubReadAccessState").textContent = githubReadAccess
+    ? "Ein Lese-Token ist hinterlegt."
+    : "GitHub-Leseanfragen laufen derzeit ohne Token.";
+  githubReadAccessDialog.returnValue = "";
+  githubReadAccessDialog.showModal();
+});
+
+githubReadAccessDialog.addEventListener("close", () => {
+  const token = githubReadTokenInput.value.trim();
+  githubReadTokenInput.value = "";
+  const action = githubReadAccessDialog.returnValue;
+  if (action !== "remove" && (action !== "save" || !token)) return;
+  if (action === "remove") githubReadAccess = null;
+  else if (githubReadAccess?.token !== token) githubReadAccess = { token, resetAt: 0 };
+  branchHeadCache.clear();
+  githubReadAccessBtn.textContent = githubReadAccess ? "GitHub-Lesezugriff · Token gesetzt" : "GitHub-Lesezugriff";
+  document.getElementById("branchSyncStatus").hidden = true;
+  showGitHubReadReset();
+});
+
 confirmGalleryBtn.addEventListener("click", confirmGalleryName);
 
 sourceBranchInput?.addEventListener("change", () => {
