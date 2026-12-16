@@ -200,7 +200,7 @@ test('CM publishes incomplete drafts and keeps export issues available', () => {
   const listener = { addEventListener() {} };
   const context = vm.createContext({
     document: { querySelector: selector => selector === '#websitePreviewStatus' ? status : selector === '#narrengipfelPreviewPanel' ? { classList: { toggle() {} } } : listener },
-    typeSelect: { value: 'narrengipfel', addEventListener() {} }, sourceBranchSelect: listener,
+    typeSelect: { value: 'narrengipfel', addEventListener() {} }, sourceBranchInput: listener,
     entriesEl: { querySelectorAll: () => [{}], addEventListener() {} },
     readEntry: () => ({ title: '', email: '' }),
     validateNarrengipfel: () => [{ path: 'title', text: 'Bitte ausfüllen.' }],
