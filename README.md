@@ -1,3 +1,17 @@
+# SKV ContentManager
+
+Unter **Inhalte** einen Bereich auswählen und die Datei laden. Bei Galerien und Spezial-FAQ vorher den Dateinamen bestätigen. Unter **Offene Dateien** zwischen Formularen wechseln. Ein Punkt kennzeichnet Änderungen. Das × schließt eine Datei.
+
+Der Editor zeigt jeweils nur das geöffnete Element. Unter **Links** beispielsweise einen einzelnen Link auswählen oder hinzufügen. **Zurück** öffnet die Liste. Über den Pfad unter dem Kopfbereich lässt sich auch direkt zum übergeordneten Eintrag wechseln. Eingaben bleiben beim Wechsel erhalten. Bei mehreren Einträgen wechseln **Vorheriger** und **Nächster** direkt innerhalb der Liste. Die Anzeige dazwischen zeigt die aktuelle Position. Sortieren und Entfernen stehen in der übergeordneten Liste zur Verfügung.
+
+**Validieren** prüft die aktive Datei. „Validiert“ gilt für den geprüften Stand. Nach einer Änderung zeigt die Datei „Ungeprüft“. „Fehler“ kennzeichnet eine fehlgeschlagene Prüfung. Der Punkt für ungespeicherte Änderungen bleibt unabhängig vom Prüfergebnis sichtbar.
+
+**Commit** öffnet die Dateiauswahl. Alle ausgewählten Dateien müssen die Validierung bestehen. Vor der Bestätigung zeigt der Dialog die Pfade einschließlich Medien und Löschungen. GitHub erhält einen gemeinsamen Commit auf dem Zielbranch. Abgewählte Entwürfe bleiben im Tab. Wartungsmodus und das erstmalige Anlegen eines Spezial-FAQ verwenden weiterhin eigene Commits.
+
+Unter **Projekt** stehen Branches, GitHub-Zugriff, Kalender und Wartungsmodus. Geladen wird aus dem Quellbranch. Bereits abweichende Inhalte auf dem Zielbranch werden beim Commit der jeweiligen Datei ersetzt. Entwürfe und ausgewählte lokale Medien liegen im Arbeitsspeicher des Tabs und gehen beim Neuladen verloren.
+
+Für die Tests mit Chromium `CHROMIUM=/pfad/zu/chrome-headless-shell node --test tests/*.test.cjs` ausführen. Ohne die Umgebungsvariable wird der Browser-Test übersprungen. Der Test ersetzt GitHub-Anfragen durch lokale Antworten.
+
 # JSON-Spezifikation (`src/data`)
 
 Dieses Dokument beschreibt **alle JSON-Dateien** im Projekt, inklusive:

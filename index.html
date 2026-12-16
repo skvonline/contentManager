@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SKV JSON Generator</title>
+    <title>SKV ContentManager</title>
     <link rel="icon" type="image/png" href="favicon.png" />
     <script>
       document.documentElement.classList.add("auth-pending");
@@ -13,6 +13,13 @@
   </head>
   <body>
     <header class="app-header">
+      <div class="brand"><img src="favicon.png" alt="SKV" width="46" height="46">
+        <h1>ContentManager</h1>
+        <button id="settingsBtn" aria-expanded="false" aria-controls="settings">Projekt</button>
+      </div>
+    </header>
+    <main class="container">
+      <div id="settings" hidden>
       <div class="app-header-inner">
         <div class="branch-toolbar">
           <div>
@@ -24,13 +31,13 @@
             <input id="targetBranchInput" list="branchesList" type="text" value="skvJsonGenerator" placeholder="Branch wählen oder neu anlegen" />
           </div>
           <div class="branch-toolbar-actions">
-            <a id="calendarLink" class="header-link-button" href="kalender/index.html?branch=main" aria-label="Contentkalender �ffnen" title="Contentkalender �ffnen">Contentkalender</a>
+            <button type="button" class="header-link-button" id="calendarBtn" aria-haspopup="dialog">Contentkalender</button>
             <button id="githubReadAccessBtn" class="header-link-button" type="button" aria-haspopup="dialog">GitHub-Lesezugriff</button>
             <button id="syncBranchesBtn" class="icon-button" type="button" aria-label="Branches synchronisieren" title="Branches synchronisieren">🔄</button>
             <a
               id="compareLink"
               class="github-icon-link"
-              href="https://github.com/richti03/skvstatic/compare/main...skvJsonGenerator"
+              href="https://github.com/skvonline/skvonline.github.io/compare/main...skvJsonGenerator"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Vergleichsseite in GitHub öffnen"
@@ -48,14 +55,6 @@
       </div>
       <p id="branchSyncStatus" role="status" hidden></p>
       <datalist id="branchesList"></datalist>
-    </header>
-
-    <main class="container">
-      <h1>SKV JSON Generator</h1>
-      <p class="lead">
-        Pflege JSON-Inhalte und die Verkaufstermine der Kartenverkauf-FAQ.
-      </p>
-
       <section class="panel" aria-labelledby="wartungsmodusHeading">
         <h2 id="wartungsmodusHeading">Wartungsmodus der Website</h2>
         <p>Der Schalter speichert den Status auf dem ausgewählten Ziel-Branch. Für die Live-Website muss der neue Stand ins Website-Deployment gelangen.</p>
@@ -68,10 +67,13 @@
         </div>
       </section>
 
-      <section class="panel controls">
+      </div>
+      <div class="workspace">
+      <aside class="panel controls" id="library">
+        <h2>Inhalte</h2>
         <div class="grid-2">
           <div>
-            <label for="typeSelect">Dateityp</label>
+            <label for="typeSelect">Bereich auswählen</label>
             <select id="typeSelect"></select>
           </div>
           <div id="galleryNameWrap" class="hidden">
@@ -87,7 +89,7 @@
         </div>
 
         <div class="align-end">
-          <button id="loadOnlineBtn" type="button">Online JSON laden</button>
+          <button id="loadOnlineBtn" type="button">Datei laden</button>
         </div>
 
         <p id="ticketDatesHint" class="hidden">
@@ -101,14 +103,25 @@
           <code>home-gallery-texts.json</code> im Quell-Branch geladen und direkt in der Medienvorschau angezeigt.
         </p>
 
-        <div class="actions">
-          <button id="addEntryBtn" type="button">Eintrag hinzufügen</button>
-          <button id="generateBtn" type="button">Validieren</button>
-        </div>
-      </section>
-
+        <h3>Offene Dateien</h3>
+        <div id="openFiles"></div>
+        <small>Entwürfe bleiben bis zum Neuladen in diesem Tab.</small>
+      </aside>
+      <div class="editor">
       <section class="panel">
-        <h2>Einträge</h2>
+        <div class="editor-bar"><div><h2 id="editorTitle">Einträge</h2><small id="editorPath"></small></div>
+          <button id="addEntryBtn" type="button">+ Eintrag</button>
+        </div>
+        <p id="emptyHelp">Wähle einen Bereich und lade die Datei, um Einträge zu bearbeiten.</p>
+        <div id="locationBar" hidden>
+          <div class="location-top"><strong id="currentFile"></strong><span id="validationState" role="status"></span></div>
+          <div class="level-navigation"><button id="levelBack" type="button" hidden>‹ Zurück</button><nav id="editorTrail" aria-label="Position im Formular"></nav></div>
+        </div>
+        <nav id="itemNavigation" aria-label="Zwischen Einträgen wechseln" hidden>
+          <button type="button" id="previousItem" class="secondary-button">‹ Vorheriger</button>
+          <strong id="itemPosition" aria-live="polite"></strong>
+          <button type="button" id="nextItem" class="secondary-button">Nächster ›</button>
+        </nav>
         <div id="entries"></div>
       </section>
 
@@ -128,7 +141,7 @@
 
       <section class="panel">
         <h2 id="outputTitle">Ergebnis JSON</h2>
-        <pre id="output" aria-live="polite"></pre>
+        <details><summary>JSON anzeigen</summary><pre id="output" aria-live="polite"></pre></details>
         <div id="resultActions" class="actions hidden">
           <button id="copyBtn" type="button">JSON kopieren</button>
           <button id="downloadBtn" type="button">Als Datei herunterladen</button>
@@ -136,7 +149,34 @@
         </div>
         <p id="commitStatus" class="commit-status" aria-live="polite"></p>
       </section>
+      </div>
+      </div>
     </main>
+    <nav class="dock" aria-label="Redaktion">
+      <button id="libraryBtn">Inhalte</button>
+      <button id="generateBtn">Validieren</button>
+      <button id="reviewBtn">Commit <span id="draftCount">0</span></button>
+    </nav>
+    <dialog id="calendarDialog" class="commit-dialog" aria-labelledby="calendarTitle">
+      <form method="dialog" class="commit-dialog-form">
+        <h2 id="calendarTitle">Contentkalender öffnen?</h2>
+        <p>Der Kalender öffnet sich in einem neuen Tab. Deine Entwürfe bleiben hier erhalten.</p>
+        <div class="actions">
+          <button type="submit" class="secondary-button">Abbrechen</button>
+          <a id="calendarLink" class="header-link-button" href="kalender/index.html?branch=main" target="_blank" rel="noopener">Kalender öffnen</a>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="reviewDialog" class="commit-dialog" aria-labelledby="reviewTitle">
+      <div class="commit-dialog-form">
+        <h2 id="reviewTitle">Dateien auswählen</h2>
+        <p id="reviewTarget"></p>
+        <div id="reviewFiles"></div>
+        <div class="actions"><button id="prepareBtn">Auswahl prüfen</button>
+          <button class="secondary-button" id="closeReview">Zurück</button></div>
+      </div>
+    </dialog>
+    <dialog id="progressDialog" class="commit-dialog"><p role="status">Commit wird erstellt …</p></dialog>
     <button id="scrollTopBtn" class="scroll-top-btn hidden" type="button" aria-label="Nach oben scrollen">^</button>
 
     <dialog id="githubReadAccessDialog" class="commit-dialog" aria-labelledby="githubReadAccessTitle">
@@ -156,11 +196,12 @@
 
     <dialog id="commitDialog" class="commit-dialog">
       <form id="commitForm" method="dialog" class="commit-dialog-form" autocomplete="on">
-        <h2 id="commitTitle">JSON zu GitHub committen</h2>
+        <h2 id="commitTitle">Commit bestätigen</h2>
         <p>
-          Ziel: <code>richti03/skvstatic</code> · Branch: <code id="commitBranchLabel">skvJsonGenerator</code>
+          Ziel: <code>skvonline/skvonline.github.io</code> · Branch: <code id="commitBranchLabel">skvJsonGenerator</code>
         </p>
 
+        <div id="commitSummary"></div>
         <label for="githubUsernameInput">GitHub Benutzername</label>
         <input
           id="githubUsernameInput"
@@ -304,6 +345,7 @@
     <script src="ticket-dates.js"></script>
     <script src="narrengipfel-images.js"></script>
     <script src="app.js"></script>
+    <script src="workspace.js"></script>
     <script src="website-preview.js"></script>
   </body>
 </html>

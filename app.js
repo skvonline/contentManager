@@ -614,15 +614,15 @@ const DYNAMIC_FILE_TYPES = new Set(["gallery", "special-faq"]);
 const MANAGED_FILE_TYPES = new Set(["vorstand", "elferrat", "downloads"]);
 let confirmedGalleryName = "";
 let galleryNameConfirmed = false;
-const selectedGalleryFiles = new Map();
-const pendingGalleryRepoDeletes = new Set();
-const detachedGalleryUploads = new Set();
-const selectedManagedFiles = new Map();
-const pendingManagedRepoDeletes = new Set();
-const detachedManagedUploads = new Set();
-const selectedEntryImageFiles = new Map();
-const pendingEntryImageRepoDeletes = new Set();
-const detachedEntryImageUploads = new Set();
+let selectedGalleryFiles = new Map();
+let pendingGalleryRepoDeletes = new Set();
+let detachedGalleryUploads = new Set();
+let selectedManagedFiles = new Map();
+let pendingManagedRepoDeletes = new Set();
+let detachedManagedUploads = new Set();
+let selectedEntryImageFiles = new Map();
+let pendingEntryImageRepoDeletes = new Set();
+let detachedEntryImageUploads = new Set();
 let onlineJsonLoaded = false;
 let activeHtmlAnswerInput = null;
 
@@ -776,14 +776,19 @@ function getTargetBranch() {
   return value || CONFIG.DEFAULT_TARGET_BRANCH;
 }
 
-function appendOption(key) {
-  const opt = document.createElement("option");
-  opt.value = key;
-  opt.textContent = `${specs[key].label || (key === "ticket-dates" ? "Kartenverkauf – Verkaufstermine" : key)} (${specs[key].filename})`;
-  typeSelect.append(opt);
+const contentGroups = {
+  "Aktuelles": { news: "Neuigkeiten", "header-notices": "Hinweisleiste", linktree: "Linkübersicht" },
+  "Veranstaltungen": { events: "Veranstaltungen", "ticket-dates": "Kartenverkauf", narrengipfel: "Narrengipfel" },
+  "Verein": { vorstand: "Vorstand", elferrat: "Elferrat", royals: "Prinzenpaare", "sessions-archiv": "Sessionsarchiv" },
+  "Medien": { gallery: "Galerie", "home-gallery-texts": "Startseiten-Texte", "archive-galleries": "Archivgalerien", downloads: "Downloads" },
+  "Fragen und Antworten": { faq: "FAQ", "special-faq": "Spezial-FAQ" }
+};
+for (const [label, types] of Object.entries(contentGroups)) {
+  const group = document.createElement("optgroup");
+  group.label = label;
+  for (const [type, name] of Object.entries(types)) group.append(new Option(name, type));
+  typeSelect.append(group);
 }
-
-Object.keys(specs).forEach((key) => appendOption(key));
 
 const dateRegex = /^\d{2}\.\d{2}\.\d{4}$/;
 const windowRegex = /^\d{4}-\d{2}-\d{2}-\d{2}:\d{2}$/;
@@ -898,7 +903,7 @@ function toCurrencyInputValue(value) {
 
 function updateTypeDependentUi() {
   document.querySelector("#ticketDatesHint").classList.toggle("hidden", typeSelect.value !== "ticket-dates");
-  loadOnlineBtn.textContent = "Online JSON laden";
+  loadOnlineBtn.textContent = "Datei laden";
   const isDynamicFileType = DYNAMIC_FILE_TYPES.has(typeSelect.value);
   galleryNameWrap.classList.toggle("hidden", !isDynamicFileType);
   const nameLabel = galleryNameWrap?.querySelector('label[for="galleryNameInput"]');
@@ -963,26 +968,6 @@ function confirmGalleryName() {
   if (!DYNAMIC_FILE_TYPES.has(typeSelect.value)) return;
   const defaultName = typeSelect.value === "special-faq" ? DEFAULT_SPECIAL_FAQ_NAME : DEFAULT_GALLERY_NAME;
   const normalizedName = normalizeGalleryName(galleryNameInput.value) || defaultName;
-  const isNameChange = galleryNameConfirmed && normalizedName !== confirmedGalleryName;
-
-  if (isNameChange && hasEntries()) {
-    const shouldClearEntries = window.confirm(
-      `Der Dateiname wurde geändert von "${confirmedGalleryName}" auf "${normalizedName}". Alle aktuellen Einträge werden gelöscht. Fortfahren?`
-    );
-    if (!shouldClearEntries) {
-      galleryNameInput.value = confirmedGalleryName;
-      updateGalleryConfirmationState();
-      return;
-    }
-    renderEntries(typeSelect.value);
-    [...selectedGalleryFiles.values()].forEach((item) => {
-      if (item?.objectUrl) URL.revokeObjectURL(item.objectUrl);
-    });
-    selectedGalleryFiles.clear();
-    pendingGalleryRepoDeletes.clear();
-    detachedGalleryUploads.clear();
-  }
-
   confirmedGalleryName = normalizedName;
   galleryNameConfirmed = true;
   galleryNameInput.value = normalizedName;
@@ -2004,7 +1989,7 @@ function renderImageLabelPreview(previewWrap, metadata, hasImage = true) {
 
 function addListItem(field, container, value = {}, onChange = () => {}) {
   const item = document.createElement("div");
-  item.className = "list-item";
+  item.className = "list-item editor-level";
   item.originalData = { ...value };
 
   const removeBtn = document.createElement("button");
@@ -2015,7 +2000,44 @@ function addListItem(field, container, value = {}, onChange = () => {}) {
     onChange();
     resetValidationUi();
   });
-  item.append(removeBtn);
+  const toolbar = document.createElement("div");
+  toolbar.className = "item-toolbar";
+  const position = document.createElement("strong");
+  toolbar.append(position);
+  const moves = [-1, 1].map(direction => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "secondary-button";
+    button.textContent = direction < 0 ? "↑" : "↓";
+    button.addEventListener("click", () => {
+      const neighbor = direction < 0 ? item.previousElementSibling : item.nextElementSibling;
+      if (!neighbor) return;
+      if (direction < 0) container.insertBefore(item, neighbor);
+      else container.insertBefore(neighbor, item);
+      onChange();
+      item.dispatchEvent(new Event("input", { bubbles: true }));
+      item.scrollIntoView({ block: "start" });
+      (button.disabled ? moves[direction < 0 ? 1 : 0] : button).focus({ preventScroll: true });
+    });
+    toolbar.append(button);
+    return button;
+  });
+  item.updatePosition = (index, count) => {
+    position.textContent = (index + 1) + " / " + count;
+    moves.forEach((button, i) => {
+      button.hidden = count < 2;
+      button.disabled = i === 0 ? index === 0 : index === count - 1;
+      button.setAttribute("aria-label", (field.label || field.name) + ", Eintrag " + (index + 1) +
+        (i === 0 ? " nach oben" : " nach unten"));
+    });
+  };
+  removeBtn.className = "secondary-button";
+  toolbar.append(removeBtn);
+  item.append(toolbar);
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "open-level";
+  item.append(open);
 
   const definition =
     field.type === "pairList"
@@ -2114,7 +2136,6 @@ function addListItem(field, container, value = {}, onChange = () => {}) {
   }
 
   container.append(item);
-  onChange();
 }
 
 function openGalleryReplacePolicyDialog() {
@@ -2483,7 +2504,7 @@ async function startGalleryImageReplacement(entryEl) {
 
 function createListBlock(field, value = []) {
   const block = document.createElement("div");
-  block.className = "list-block";
+  block.className = "list-block editor-level";
 
   const header = document.createElement("div");
   header.className = "list-block-header";
@@ -2507,14 +2528,11 @@ function createListBlock(field, value = []) {
   function setCollapsed(collapsed) {
     block.classList.toggle("is-collapsed", collapsed);
     content.hidden = collapsed;
-    toggleBtn.textContent = collapsed ? "Aufklappen" : "Zuklappen";
+    toggleBtn.textContent = collapsed ? "Öffnen" : "Zurück";
     toggleBtn.setAttribute("aria-expanded", String(!collapsed));
   }
 
-  toggleBtn.addEventListener("click", () => {
-    const willCollapse = !block.classList.contains("is-collapsed");
-    setCollapsed(willCollapse);
-  });
+  block.setCollapsed = setCollapsed;
 
   const listContainer = document.createElement("div");
   content.append(listContainer);
@@ -2527,6 +2545,7 @@ function createListBlock(field, value = []) {
   const updateAddButtonState = () => {
     const currentCount = listContainer.childElementCount;
     addBtn.hidden = currentCount >= maxItems;
+    [...listContainer.children].forEach((item, index) => item.updatePosition(index, currentCount));
   };
 
   addBtn.addEventListener("click", () => {
@@ -2534,6 +2553,8 @@ function createListBlock(field, value = []) {
     if (currentCount >= maxItems) return;
     setCollapsed(false);
     addListItem(field, listContainer, {}, updateAddButtonState);
+    updateAddButtonState();
+    listContainer.lastElementChild.querySelector(".open-level").click();
     resetValidationUi();
   });
   content.append(addBtn);
@@ -2829,9 +2850,12 @@ function createNarrengipfelEditor(value) {
     const foldable = Boolean(path) && !path.includes(".") && sample !== null && typeof sample === "object";
     const wrapper = document.createElement(foldable ? "details" : "div");
     wrapper.className = "narrengipfel-field form-field" + (foldable ? " narrengipfel-section" : "");
-    if (foldable) wrapper.open = path === "next";
+    if (foldable) wrapper.open = false;
     const isContainer = sample !== null && typeof sample === "object";
     if (isContainer && path) wrapper.dataset.narrengipfelPath = path;
+    if (path && (isContainer || /\.\d+$/.test(path))) {
+      wrapper.className += " editor-level";
+    }
     let edited = false;
     const touch = () => { edited = true; };
     wrapper.addEventListener("input", touch);
@@ -2855,6 +2879,13 @@ function createNarrengipfelEditor(value) {
     } else {
       heading.append(label, info);
       wrapper.append(heading);
+    }
+    if (!foldable && wrapper.className.includes("editor-level")) {
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "open-level";
+      open.textContent = title;
+      wrapper.append(open);
     }
     if (Array.isArray(sample)) {
       const list = document.createElement("div");
@@ -2890,23 +2921,23 @@ function createNarrengipfelEditor(value) {
           updateRows();
           wrapper.dispatchEvent(new Event("input", { bubbles: true }));
         });
-        if (schemaPath !== "review.quotes.item.colors") {
-          for (const [direction, title] of [[-1, "Nach oben"], [1, "Nach unten"]]) {
-            const move = document.createElement("button");
-            move.type = "button";
-            move.textContent = title;
-            move.addEventListener("click", () => {
-              const index = rows.indexOf(child), target = index + direction;
-              if (target < 0 || target >= rows.length) return;
-              [rows[index], rows[target]] = [rows[target], rows[index]];
-              rows.forEach(row => list.append(row));
-              updateRows();
-              wrapper.dispatchEvent(new Event("input", { bubbles: true }));
-            });
-            if (direction < 0) child.moveUp = move; else child.moveDown = move;
-            child.append(move);
-          }
+        for (const [direction, title] of [[-1, "Nach oben"], [1, "Nach unten"]]) {
+          const move = document.createElement("button");
+          move.type = "button";
+          move.className = "row-action";
+          move.textContent = title;
+          move.addEventListener("click", () => {
+            const index = rows.indexOf(child), target = index + direction;
+            if (target < 0 || target >= rows.length) return;
+            [rows[index], rows[target]] = [rows[target], rows[index]];
+            rows.forEach(row => list.append(row));
+            updateRows();
+            wrapper.dispatchEvent(new Event("input", { bubbles: true }));
+          });
+          if (direction < 0) child.moveUp = move; else child.moveDown = move;
+          child.append(move);
         }
+        remove.className = "row-action";
         child.append(remove);
         rows.push(child);
         list.append(child);
@@ -2919,6 +2950,7 @@ function createNarrengipfelEditor(value) {
       button.textContent = schemaPath === "review.quotes.item.colors" ? "Farbe hinzufügen" : "Eintrag hinzufügen";
       button.addEventListener("click", () => {
         add(typeof sample[0] === "object" ? {} : "");
+        list.lastElementChild.querySelector(".open-level").click();
         wrapper.dispatchEvent(new Event("input", { bubbles: true }));
       });
       wrapper.append(list, button);
@@ -3986,15 +4018,33 @@ function renderValidation(errors) {
     validationList.append(li);
 
     if (error.element) {
+      if (entriesEl.contains(error.element)) {
+        const jump = document.createElement("button");
+        jump.type = "button";
+        jump.className = "secondary-button";
+        jump.textContent = "Zum Fehler";
+        jump.onclick = () => error.element.dispatchEvent(new CustomEvent("skv-show-field", { bubbles: true }));
+        li.append(" ", jump);
+      }
       if (error.element.classList.contains("list-block")) error.element.classList.add("has-error");
       else markFieldError(error.element);
     }
   });
 }
 
+function resetEditorLevel(entry) {
+  entry.classList.remove("level-parent");
+  entry.querySelectorAll(".level-current, .level-parent, .level-branch").forEach(node => {
+    node.classList.remove("level-current", "level-parent", "level-branch");
+    if (node.setCollapsed) node.setCollapsed(true);
+    if (node.matches(".narrengipfel-section")) node.open = false;
+  });
+}
+
 function collapseAllEntries() {
   entriesEl.querySelectorAll(".entry").forEach((entry) => {
     entry.classList.add("is-collapsed");
+    resetEditorLevel(entry);
     const editBtn = entry.querySelector(".edit-btn");
     const doneBtn = entry.querySelector(".done-btn");
     if (editBtn) editBtn.classList.remove("hidden");
@@ -4097,6 +4147,7 @@ function addEntry(defaults = {}, { expand = true, insert = "auto", scrollToEntry
   const deleteBtn = document.createElement("button");
   deleteBtn.type = "button";
   deleteBtn.textContent = "Eintrag löschen";
+  deleteBtn.className = "delete-entry";
   deleteBtn.addEventListener("click", async () => {
     if (typeSelect.value !== "gallery" && !isManagedFileType() && !isEntryImageType()) {
       removeEntryElement(entry);
@@ -4275,7 +4326,7 @@ function addEntry(defaults = {}, { expand = true, insert = "auto", scrollToEntry
   }
 }
 
-function validateAndGenerate() {
+function validateAndGenerate({ scroll = true } = {}) {
   resetValidationUi();
   pruneUnusedSelectedGalleryFiles();
   pruneUnusedSelectedManagedFiles();
@@ -4307,7 +4358,8 @@ function validateAndGenerate() {
     resultActions.classList.remove("hidden");
   }
 
-  validationPanel?.scrollIntoView({ behavior: "smooth", block: "start" });
+  entriesEl.dispatchEvent(new CustomEvent("skv-validated", { detail: { valid: !errors.length } }));
+  if (scroll) validationPanel?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function renderEntries(typeKey, dataList = null, { useTemplate = false } = {}) {
@@ -5145,6 +5197,7 @@ function openCommitDialog(defaultMessage) {
       cancelCommitDialogBtn?.removeEventListener("click", handleCancel);
       commitDialog.removeEventListener("cancel", handleCancel);
       if (commitDialog.open) commitDialog.close();
+      githubTokenInput.value = "";
       resolve(result);
     };
 
@@ -5169,160 +5222,106 @@ function openCommitDialog(defaultMessage) {
 }
 
 
-async function commitGeneratedJson() {
-  pruneUnusedSelectedGalleryFiles();
-  pruneUnusedSelectedManagedFiles();
-  pruneUnusedSelectedEntryImageFiles();
-  const parsedJson = getOutputJson();
-  if (!parsedJson) {
-    setCommitStatus("Bitte zuerst erfolgreich validieren, damit eine gültige Ausgabe vorhanden ist.", "error");
-    return;
-  }
+async function includeRenderer(filesForCommit, owner, repo, headSha, token) {
+  const rendererPath = 'src/js/elements/narrengipfel.js';
+  const rendererFile = await githubApiRequest(
+    `https://api.github.com/repos/${owner}/${repo}/contents/${rendererPath}?ref=${encodeURIComponent(headSha)}`,
+    { token }
+  );
+  if (rendererFile.encoding !== 'base64' || !rendererFile.content) throw new Error('Der Narrengipfel-Renderer konnte nicht gelesen werden.');
+  const renderer = new TextDecoder().decode(Uint8Array.from(atob(rendererFile.content.replace(/\s/g, '')), char => char.charCodeAt(0)));
+  const upgraded = upgradeNarrengipfelImageSource(upgradeNarrengipfelContactSource(renderer));
+  if (upgraded !== renderer) filesForCommit.push({ path: rendererPath, contentBase64: toBase64Utf8(upgraded) });
+}
 
-  const owner = CONFIG.GITHUB_OWNER;
-  const repo = CONFIG.GITHUB_REPO;
-  const branch = getTargetBranch();
+function collectCommitFiles(parsedJson) {
   const path = getDataPath();
   const activeEntries = Array.isArray(parsedJson) ? parsedJson : [parsedJson];
   prunePendingGalleryDeletes(activeEntries);
   prunePendingManagedDeletes(activeEntries);
   prunePendingEntryImageDeletes(activeEntries);
+  const filesForCommit = [
+    { path, contentBase64: toBase64Utf8(`${JSON.stringify(parsedJson, null, 2)}\n`) }
+  ];
 
-  const defaultMessage = `Update ${path} via SKV JSON Generator`;
-  const commitInput = await openCommitDialog(defaultMessage);
-  if (!commitInput) {
-    setCommitStatus("Commit abgebrochen.", "error");
-    return;
-  }
+  if (typeSelect.value === "gallery") {
+    const galleryFilePaths = new Set(
+      parsedJson.flatMap((entry) => [entry?.image?.src, entry?.video?.src, entry?.video?.poster].filter((src) => typeof src === "string"))
+        .filter(Boolean)
+        .map((src) => src.replace(/^\.\//, ""))
+    );
 
-  commitBtn.disabled = true;
-  setCommitStatus("Branch wird geprüft...");
+    const filesToUpload = [...selectedGalleryFiles.entries()]
+      .filter(([filePath]) => {
+        if (pendingGalleryRepoDeletes.has(filePath)) return false;
+        return galleryFilePaths.has(filePath) || detachedGalleryUploads.has(filePath);
+      })
+      .map(([filePath, data]) => ({ filePath, file: data.file }));
 
-  try {
-    const headSha = await ensureBranchExists({ owner, repo, branch, token: commitInput.token, baseBranch: getSourceBranch() });
-    setCommitStatus("Commit wird erstellt...");
-    const filesForCommit = [
-      { path, contentBase64: toBase64Utf8(`${JSON.stringify(parsedJson, null, 2)}\n`) }
-    ];
-
-    if (typeSelect.value === "narrengipfel") {
-      const rendererPath = 'src/js/elements/narrengipfel.js';
-      const rendererFile = await githubApiRequest(
-        `https://api.github.com/repos/${owner}/${repo}/contents/${rendererPath}?ref=${encodeURIComponent(headSha)}`,
-        { token: commitInput.token }
-      );
-      if (rendererFile.encoding !== 'base64' || !rendererFile.content) throw new Error('Der Narrengipfel-Renderer konnte nicht gelesen werden.');
-      const renderer = new TextDecoder().decode(Uint8Array.from(atob(rendererFile.content.replace(/\s/g, '')), char => char.charCodeAt(0)));
-      const upgraded = upgradeNarrengipfelImageSource(upgradeNarrengipfelContactSource(renderer));
-      if (upgraded !== renderer) filesForCommit.push({ path: rendererPath, contentBase64: toBase64Utf8(upgraded) });
+    for (const item of filesToUpload) {
+      filesForCommit.push({ path: item.filePath, file: item.file });
     }
 
-    if (typeSelect.value === "gallery") {
-      const galleryFilePaths = new Set(
-        parsedJson.flatMap((entry) => [entry?.image?.src, entry?.video?.src, entry?.video?.poster].filter((src) => typeof src === "string"))
-          .filter(Boolean)
-          .map((src) => src.replace(/^\.\//, ""))
-      );
-
-      const filesToUpload = [...selectedGalleryFiles.entries()]
-        .filter(([filePath]) => {
-          if (pendingGalleryRepoDeletes.has(filePath)) return false;
-          return galleryFilePaths.has(filePath) || detachedGalleryUploads.has(filePath);
-        })
-        .map(([filePath, data]) => ({ filePath, file: data.file }));
-
-      for (const item of filesToUpload) {
-        const contentBase64 = await fileToBase64(item.file);
-        filesForCommit.push({ path: item.filePath, contentBase64 });
-      }
-
-      pendingGalleryRepoDeletes.forEach((filePath) => {
-        if (galleryFilePaths.has(filePath)) return;
-        filesForCommit.push({ path: filePath, delete: true });
-      });
-    }
-
-    if (isManagedFileType()) {
-      const fileField = getManagedFilenameField();
-      const managedFilePaths = new Set(
-        parsedJson
-          .map((entry) => getImageSrc(entry?.[fileField.name]))
-          .filter(Boolean)
-          .filter((value) => !isExternalImagePath(value))
-          .map((src) => src.replace(/^\.\//, ""))
-      );
-
-      const filesToUpload = [...selectedManagedFiles.entries()]
-        .filter(([filePath]) => {
-          if (pendingManagedRepoDeletes.has(filePath)) return false;
-          return managedFilePaths.has(filePath) || detachedManagedUploads.has(filePath);
-        })
-        .map(([filePath, data]) => ({ filePath, file: data.file }));
-
-      for (const item of filesToUpload) {
-        const contentBase64 = await fileToBase64(item.file);
-        filesForCommit.push({ path: item.filePath, contentBase64 });
-      }
-
-      pendingManagedRepoDeletes.forEach((filePath) => {
-        if (managedFilePaths.has(filePath)) return;
-        filesForCommit.push({ path: filePath, delete: true });
-      });
-    }
-
-    if (isEntryImageType()) {
-      const entryImagePaths = new Set(
-        (typeSelect.value === "narrengipfel" ? getNarrengipfelImagePaths(parsedJson) : parsedJson
-          .flatMap((entry) => [entry?.image?.src, entry?.video?.src, entry?.video?.poster].filter((src) => typeof src === "string")))
-          .filter(Boolean)
-          .filter((value) => !isExternalImagePath(value))
-          .map((src) => src.replace(/^\.\//, ""))
-      );
-
-      const filesToUpload = [...selectedEntryImageFiles.entries()]
-        .filter(([filePath]) => {
-          if (pendingEntryImageRepoDeletes.has(filePath)) return false;
-          return entryImagePaths.has(filePath) || detachedEntryImageUploads.has(filePath);
-        })
-        .map(([filePath, data]) => ({ filePath, file: data.file }));
-
-      for (const item of filesToUpload) {
-        const contentBase64 = await fileToBase64(item.file);
-        filesForCommit.push({ path: item.filePath, contentBase64 });
-      }
-
-      pendingEntryImageRepoDeletes.forEach((filePath) => {
-        if (entryImagePaths.has(filePath)) return;
-        filesForCommit.push({ path: filePath, delete: true });
-      });
-    }
-
-    const commitSha = await createSingleGitHubCommit({
-      owner,
-      repo,
-      branch,
-      token: commitInput.token,
-      message: commitInput.commitMessage,
-      files: filesForCommit,
-      headSha
+    pendingGalleryRepoDeletes.forEach((filePath) => {
+      if (galleryFilePaths.has(filePath)) return;
+      filesForCommit.push({ path: filePath, delete: true });
     });
-
-    const commitUrl = commitSha ? `https://github.com/${owner}/${repo}/commit/${commitSha}` : "";
-    const statusText = commitUrl
-      ? `Commit erfolgreich: <a href="https://github.com/${owner}/${repo}/compare/${encodeURIComponent(getSourceBranch())}...${encodeURIComponent(branch)}" target="_blank">Changes ansehen</a>`
-      : "Commit erfolgreich erstellt.";
-    if (typeSelect.value === "gallery") pendingGalleryRepoDeletes.clear();
-    if (typeSelect.value === "gallery") detachedGalleryUploads.clear();
-    if (isManagedFileType()) pendingManagedRepoDeletes.clear();
-    if (isManagedFileType()) detachedManagedUploads.clear();
-    if (isEntryImageType()) pendingEntryImageRepoDeletes.clear();
-    if (isEntryImageType()) detachedEntryImageUploads.clear();
-    setCommitStatus(statusText, "success");
-  } catch (error) {
-    setCommitStatus(`Commit fehlgeschlagen: ${error.message}`, "error");
-  } finally {
-    commitBtn.disabled = false;
   }
+
+  if (isManagedFileType()) {
+    const fileField = getManagedFilenameField();
+    const managedFilePaths = new Set(
+      parsedJson
+        .map((entry) => getImageSrc(entry?.[fileField.name]))
+        .filter(Boolean)
+        .filter((value) => !isExternalImagePath(value))
+        .map((src) => src.replace(/^\.\//, ""))
+    );
+
+    const filesToUpload = [...selectedManagedFiles.entries()]
+      .filter(([filePath]) => {
+        if (pendingManagedRepoDeletes.has(filePath)) return false;
+        return managedFilePaths.has(filePath) || detachedManagedUploads.has(filePath);
+      })
+      .map(([filePath, data]) => ({ filePath, file: data.file }));
+
+    for (const item of filesToUpload) {
+      filesForCommit.push({ path: item.filePath, file: item.file });
+    }
+
+    pendingManagedRepoDeletes.forEach((filePath) => {
+      if (managedFilePaths.has(filePath)) return;
+      filesForCommit.push({ path: filePath, delete: true });
+    });
+  }
+
+  if (isEntryImageType()) {
+    const entryImagePaths = new Set(
+      (typeSelect.value === "narrengipfel" ? getNarrengipfelImagePaths(parsedJson) : parsedJson
+        .flatMap((entry) => [entry?.image?.src, entry?.video?.src, entry?.video?.poster].filter((src) => typeof src === "string")))
+        .filter(Boolean)
+        .filter((value) => !isExternalImagePath(value))
+        .map((src) => src.replace(/^\.\//, ""))
+    );
+
+    const filesToUpload = [...selectedEntryImageFiles.entries()]
+      .filter(([filePath]) => {
+        if (pendingEntryImageRepoDeletes.has(filePath)) return false;
+        return entryImagePaths.has(filePath) || detachedEntryImageUploads.has(filePath);
+      })
+      .map(([filePath, data]) => ({ filePath, file: data.file }));
+
+    for (const item of filesToUpload) {
+      filesForCommit.push({ path: item.filePath, file: item.file });
+    }
+
+    pendingEntryImageRepoDeletes.forEach((filePath) => {
+      if (entryImagePaths.has(filePath)) return;
+      filesForCommit.push({ path: filePath, delete: true });
+    });
+  }
+
+  return filesForCommit;
 }
 
 async function loadOnlineJson() {
@@ -5330,7 +5329,6 @@ async function loadOnlineJson() {
   const url = getFetchUrl();
   if (!url) return;
 
-  const previousText = loadOnlineBtn.textContent;
   loadOnlineBtn.textContent = "Lade...";
   loadOnlineBtn.disabled = true;
 
@@ -5377,23 +5375,9 @@ async function loadOnlineJson() {
       loadOnlineBtn.textContent = `Fehler beim Laden (${error.message})`;
     }
   } finally {
-    setTimeout(() => {
-      loadOnlineBtn.textContent = previousText;
-      updateGalleryConfirmationState();
-    }, 1600);
+    updateGalleryConfirmationState();
   }
 }
-
-typeSelect.addEventListener("change", () => {
-  setOnlineJsonLoaded(false);
-  confirmedGalleryName = "";
-  galleryNameConfirmed = false;
-  if (DYNAMIC_FILE_TYPES.has(typeSelect.value)) {
-    galleryNameInput.value = typeSelect.value === "special-faq" ? DEFAULT_SPECIAL_FAQ_NAME : DEFAULT_GALLERY_NAME;
-  }
-  updateTypeDependentUi();
-  renderEntries(typeSelect.value);
-});
 
 addEntryBtn.addEventListener("click", async () => {
   if (specs[typeSelect.value].documentObject && entriesEl.querySelector(".entry")) {
@@ -5543,7 +5527,7 @@ addEntryBtn.addEventListener("click", async () => {
 });
 
 generateBtn.addEventListener("click", validateAndGenerate);
-loadOnlineBtn.addEventListener("click", loadOnlineJson);
+
 syncBranchesBtn?.addEventListener("click", syncBranches);
 
 const githubReadAccessBtn = document.getElementById("githubReadAccessBtn");
@@ -5571,7 +5555,7 @@ githubReadAccessDialog.addEventListener("close", () => {
   showGitHubReadReset();
 });
 
-confirmGalleryBtn.addEventListener("click", confirmGalleryName);
+
 
 sourceBranchInput?.addEventListener("change", () => {
   sourceBranchInput.value = getSourceBranch();
@@ -5586,12 +5570,12 @@ sourceBranchInput?.addEventListener("change", () => {
   updateCalendarLink();
 });
 
-calendarLink?.addEventListener("click", (event) => {
-  event.preventDefault();
-  const targetUrl = `kalender/index.html?branch=${encodeURIComponent(getSourceBranch())}`;
-  calendarLink.href = targetUrl;
-  window.location.href = targetUrl;
+const calendarDialog = document.getElementById("calendarDialog");
+document.getElementById("calendarBtn").addEventListener("click", () => {
+  updateCalendarLink();
+  calendarDialog.showModal();
 });
+calendarLink.addEventListener("click", () => calendarDialog.close());
 
 targetBranchInput?.addEventListener("input", () => {
   updateCompareLink();
@@ -5641,7 +5625,7 @@ downloadBtn.addEventListener("click", () => {
   URL.revokeObjectURL(a.href);
 });
 
-commitBtn.addEventListener("click", commitGeneratedJson);
+
 
 function initWartungsmodusControls() {
   const toggle = document.getElementById("wartungsmodusToggle");

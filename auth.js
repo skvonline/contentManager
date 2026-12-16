@@ -35,6 +35,7 @@
   }
 
   function logout() {
+    if (!window.dispatchEvent(new Event("skv-before-logout", { cancelable: true }))) return;
     sessionStorage.removeItem(SESSION_KEY);
     try { localStorage.removeItem("skv-narrengipfel-preview-v1"); } catch { /* Logout also works when storage is blocked. */ }
     window.location.reload();
