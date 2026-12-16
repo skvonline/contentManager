@@ -407,7 +407,7 @@ const specs = {
           { name: "title", label: "Galerietitel", type: "text" },
           { name: "period", label: "Monat und Jahr", type: "month", required: true, placeholder: "JJJJ-MM" },
           { name: "id", label: "Galerie-ID für die Adresse", type: "text", readOnly: true,
-            help: "Wird automatisch vergeben. Änderungen an der Galerie ändern auch ihre Adresse." },
+            help: "Neue Galerien erhalten eine lesbare ID. Bestehende Adressen bleiben beim Bearbeiten erhalten." },
           { name: "folder", label: "Galerieordner", type: "text", required: true, placeholder: "lumpenball" }
         ] }
       ] }
@@ -3497,6 +3497,15 @@ function readEntry(entryEl) {
     data[name] = value;
   });
 
+  const reservedGalleryIds = new Set();
+  if (typeSelect.value === "archive-galleries") {
+    for (const { galleries = [] } of entryEl.originalData?.sessions || []) {
+      for (const { id } of galleries) {
+        if (id) reservedGalleryIds.add(id);
+      }
+    }
+  }
+
   const readList = (block) => {
     const fieldName = block.dataset.field;
     const items = [];
@@ -3535,10 +3544,7 @@ function readEntry(entryEl) {
         row[nested.dataset.field] = readList(nested);
       }
       if (typeSelect.value === "archive-galleries" && fieldName === "galleries") {
-        const session = block.closest(".list-item");
-        row.id = updateArchiveGalleryId(
-          item, row, session.querySelector('[data-sub-field="number"]').value.trim(), session.originalData.number
-        );
+        row.id = updateArchiveGalleryId(item, row, reservedGalleryIds);
       }
       if (typeSelect.value === "ticket-dates" || Object.keys(row).length > 0) items.push(row);
     }
@@ -3675,19 +3681,27 @@ function archiveGalleryDocument({ sessions = [], ...document }) {
   };
 }
 
-function updateArchiveGalleryId(item, gallery, sessionNumber, originalSessionNumber) {
-  const keys = ["eventType", "title", "period", "folder"];
-  const signature = (entry, number) => JSON.stringify([number, ...keys.map(key => entry[key] || "")]);
-  const current = signature(gallery, sessionNumber);
-  const original = item.originalData;
-  let id = "";
-  if (original.id && current === signature(original, originalSessionNumber)) {
-    id = original.id;
-  } else if (isArchiveGalleryPeriod(gallery.period)) {
-    if (item.generatedGalleryId?.signature !== current) {
-      item.generatedGalleryId = { signature: current, id: gallery.period + "-" + crypto.randomUUID() };
+function updateArchiveGalleryId(item, gallery, reservedIds) {
+  let id = item.originalData.id || "";
+  if (!id && isArchiveGalleryPeriod(gallery.period)) {
+    const slug = (gallery.title || gallery.eventType || "Galerie")
+      .toLowerCase()
+      .replaceAll("ä", "ae")
+      .replaceAll("ö", "oe")
+      .replaceAll("ü", "ue")
+      .replaceAll("ß", "ss")
+      .normalize("NFKD")
+      .replace(/\p{Mark}+/gu, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+/, "")
+      .slice(0, 48)
+      .replace(/-+$/, "");
+    const baseId = `${slug || "galerie"}-${gallery.period}`;
+    id = baseId;
+    for (let suffix = 2; reservedIds.has(id); suffix++) {
+      id = `${baseId}-${suffix}`;
     }
-    id = item.generatedGalleryId.id;
+    reservedIds.add(id);
   }
   item.querySelector('[data-sub-field="id"]').value = id;
   return id;
